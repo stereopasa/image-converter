@@ -3,9 +3,12 @@ import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { convertPaths, summaryLine } from "../src/convert.ts";
+import type { ImageEncoder } from "../src/encoder.ts";
 import { createExternalEncoder } from "../src/engines/external-engine.ts";
+import { createImageMagickEncoder, findMagick } from "../src/engines/imagemagick-engine.ts";
 import { createSharpEncoder } from "../src/engines/sharp-engine.ts";
 import { createSquooshEncoder } from "../src/engines/squoosh-engine.ts";
+import { jpegOptions } from "../src/presets.ts";
 import { tempDir, writeJpeg, writePng } from "./helpers.ts";
 
 const encoder = createSharpEncoder();
@@ -158,6 +161,51 @@ copyFileSync(process.argv[3], process.argv[4]);
     assert.match(results[0]?.message ?? "", /squoosh cannot keep metadata/);
   });
 
+  it("merges a sharp preset override onto the built-in options", () => {
+    const options = jpegOptions("balanced", { balanced: { quality: 82 } });
+    assert.equal(options.quality, 82);
+    assert.equal(options.mozjpeg, true);
+    assert.equal(options.progressive, true);
+    assert.equal(options.trellisQuantisation, true);
+  });
+
+  it("applies a sharp quality override", async () => {
+    const dir = await tempDir("imgconv-sharp-q-");
+    const input = path.join(dir, "photo.jpg");
+    await writeJpeg(input, 64, 64);
+    const low = await encodedBytes(createSharpEncoder({ jpeg: { balanced: { quality: 1 } } }), input, path.join(dir, "low"));
+    const high = await encodedBytes(createSharpEncoder({ jpeg: { balanced: { quality: 95 } } }), input, path.join(dir, "high"));
+    assert.ok(high > low, `high ${high} low ${low}`);
+  });
+
+  it("applies a squoosh quality override", async () => {
+    const dir = await tempDir("imgconv-squoosh-q-");
+    const input = path.join(dir, "photo.jpg");
+    await writeJpeg(input, 64, 64);
+    const low = await encodedBytes(createSquooshEncoder({ jpeg: { balanced: { quality: 1 } } }), input, path.join(dir, "low"));
+    const high = await encodedBytes(createSquooshEncoder({ jpeg: { balanced: { quality: 95 } } }), input, path.join(dir, "high"));
+    assert.ok(high > low, `high ${high} low ${low}`);
+  });
+
+  it("encodes with imagemagick and applies a quality override", async (t) => {
+    if (!(await findMagick())) {
+      t.skip("ImageMagick is not installed");
+      return;
+    }
+    const dir = await tempDir("imgconv-magick-");
+    const input = path.join(dir, "photo.jpg");
+    await writeJpeg(input, 64, 64);
+    const lowEncoder = await createImageMagickEncoder({ jpeg: { balanced: { quality: 1 } } });
+    if (!lowEncoder.supports("jpeg")) {
+      t.skip("ImageMagick cannot write jpeg");
+      return;
+    }
+    const highEncoder = await createImageMagickEncoder({ jpeg: { balanced: { quality: 95 } } });
+    const low = await encodedBytes(lowEncoder, input, path.join(dir, "low"));
+    const high = await encodedBytes(highEncoder, input, path.join(dir, "high"));
+    assert.ok(high > low, `high ${high} low ${low}`);
+  });
+
   it("fails the second file when two inputs share an output name", async () => {
     const dir = await tempDir("imgconv-clash-");
     await mkdir(path.join(dir, "a"));
@@ -177,6 +225,22 @@ copyFileSync(process.argv[3], process.argv[4]);
     assert.deepEqual(statuses, ["converted", "failed"]);
   });
 });
+
+async function encodedBytes(encoder: ImageEncoder, input: string, outDir: string): Promise<number> {
+  const results = await convertPaths({
+    inputs: [input],
+    format: "jpeg",
+    preset: "balanced",
+    encoder,
+    overwrite: false,
+    keepMetadata: false,
+    outDir,
+  });
+  assert.equal(results[0]?.status, "converted", results[0]?.message);
+  const bytes = results[0]?.outputBytes;
+  assert.ok(bytes);
+  return bytes;
+}
 
 function isFormat(bytes: Buffer, format: "png" | "jpeg" | "webp" | "avif"): boolean {
   if (format === "jpeg") return bytes[0] === 0xff && bytes[1] === 0xd8;

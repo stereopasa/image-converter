@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import type { EncodeRequest, ImageEncoder } from "../encoder.ts";
 import type { Format, Preset } from "../formats.ts";
+import type { SquooshParams } from "../user-config.ts";
 
 const require = createRequire(import.meta.url);
 
@@ -43,11 +44,12 @@ function squooshCodec(format: Format): string {
   return format;
 }
 
-function squooshOptions(format: Format, preset: Preset): Record<string, number> {
-  if (format === "jpeg") return { quality: jpegQuality[preset] };
-  if (format === "webp") return { quality: webpQuality[preset], method: 6 };
-  if (format === "png") return { level: 2 };
-  return { cqLevel: avifCq[preset], speed: avifSpeed[preset], subsample: 1 };
+function squooshOptions(format: Format, preset: Preset, params?: SquooshParams): Record<string, number> {
+  const override = params?.[format]?.[preset] ?? {};
+  if (format === "jpeg") return { quality: jpegQuality[preset], ...override };
+  if (format === "webp") return { quality: webpQuality[preset], method: 6, ...override };
+  if (format === "png") return { level: 2, ...override };
+  return { cqLevel: avifCq[preset], speed: avifSpeed[preset], subsample: 1, ...override };
 }
 
 export function describeSquooshPreset(format: Format, preset: Preset): string {
@@ -59,7 +61,7 @@ export function describeSquooshPreset(format: Format, preset: Preset): string {
   return `libsquoosh ${codec} ${pairs}`;
 }
 
-export function createSquooshEncoder(): ImageEncoder {
+export function createSquooshEncoder(params?: SquooshParams): ImageEncoder {
   installWorkerPatch();
   const { ImagePool } = require("@frostoven/libsquoosh") as LibSquoosh;
   return {
@@ -76,7 +78,7 @@ export function createSquooshEncoder(): ImageEncoder {
       try {
         const bytes = await readFile(request.inputPath);
         const image = pool.ingestImage(bytes);
-        await image.encode({ [codec]: squooshOptions(request.format, request.preset) });
+        await image.encode({ [codec]: squooshOptions(request.format, request.preset, params) });
         const encoded = await image.encodedWith[codec];
         if (!encoded) throw new Error(`squoosh did not encode ${request.format}`);
         await writeFile(request.outputPath, encoded.binary);

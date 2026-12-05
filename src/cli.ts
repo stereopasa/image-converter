@@ -22,7 +22,7 @@ Formats
 Options
   --to <format>          Output format. jpeg and jpg are the same.
   --preset <name>        smaller, balanced, or best. Default: balanced, or config.
-  --engine <id>          sharp (default), squoosh, or external.
+  --engine <id>          sharp (default), squoosh, imagemagick, or external.
   --engines <file>       External command file. Default: ~/.config/imgconv/engines.json.
   --out-dir <dir>        Write results here instead of beside each source.
   --overwrite            Replace an existing result.
@@ -33,9 +33,12 @@ Options
 The original file is never overwritten. A same-format result is named photo.opt.jpg.
 sharp keeps ICC profiles and drops other metadata unless --keep-metadata is set.
 squoosh cannot keep metadata or apply EXIF orientation, so --keep-metadata fails the file.
+imagemagick strips metadata unless --keep-metadata is set.
 
 Config
-  ~/.config/imgconv/config.json can set "preset" and "engine".
+  ~/.config/imgconv/config.json sets "preset", "engine", and "params".
+  ~/.config/imgconv/engines.json is the command file for --engine external.
+  config.example.json and engines.example.json are the starting points.
   IMGCONV_CONFIG and IMGCONV_ENGINES override those paths.
 `;
 
@@ -89,7 +92,10 @@ async function main(): Promise<void> {
   const config = await readUserConfig();
   const preset = resolvePreset(parsed.preset, config.preset);
   const engineId = parsed.engine ?? config.engine ?? "sharp";
-  const encoder = await createEncoder(engineId, parsed.engines);
+  const encoder = await createEncoder(engineId, {
+    ...(parsed.engines === undefined ? {} : { enginesPath: parsed.engines }),
+    ...(config.params === undefined ? {} : { params: config.params }),
+  });
   const results = await convertPaths({
     inputs,
     format,

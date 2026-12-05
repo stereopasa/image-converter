@@ -17,18 +17,88 @@ node src/cli.ts convert --to webp --preset smaller ./Album
 | --- | --- |
 | `--to` | `webp`, `avif`, `jpeg` (or `jpg`), or `png` |
 | `--preset` | `smaller`, `balanced` (default), or `best` |
-| `--engine` | `sharp` (default), `squoosh`, or `external` |
+| `--engine` | `sharp` (default), `squoosh`, `imagemagick`, or `external` |
 | `--out-dir` | Write into this directory instead of beside each source |
 | `--overwrite` | Replace an existing result |
 | `--keep-metadata` | Keep EXIF and other metadata, including GPS |
 
 `photo.jpg` converted to AVIF becomes `photo.avif`. A same-format result becomes `photo.opt.jpg`, so the source is never the destination. Existing results are skipped unless `--overwrite` is set. Folders are walked recursively. Hidden files are skipped unless you pass the hidden file itself. ICC profiles stay. Other metadata is dropped unless `--keep-metadata` is set.
 
-`~/.config/imgconv/config.json` can set the defaults:
+Defaults, preset numbers, and external commands are in [Configuration](#configuration).
+
+## Configuration
+
+Two files. A flag on the command line wins over either file.
+
+| File | Used for |
+| --- | --- |
+| `~/.config/imgconv/config.json` | Default `preset`, default `engine`, and `params` for sharp, squoosh, and ImageMagick |
+| `~/.config/imgconv/engines.json` | The shell commands `--engine external` runs. The other engines ignore this file |
+
+`IMGCONV_CONFIG` and `IMGCONV_ENGINES` select different paths. `--engines` selects a different external file for one run.
+
+```bash
+mkdir -p ~/.config/imgconv
+cp config.example.json ~/.config/imgconv/config.json
+cp engines.example.json ~/.config/imgconv/engines.json
+```
+
+### Defaults and preset params
+
+[config.example.json](config.example.json) lists every built-in number. A field you leave out keeps that built-in value, so a short file is enough:
 
 ```json
-{ "preset": "balanced", "engine": "sharp" }
+{
+  "engine": "squoosh",
+  "preset": "smaller",
+  "params": {
+    "sharp": { "jpeg": { "balanced": { "quality": 82 } } },
+    "squoosh": { "avif": { "smaller": { "cqLevel": 45, "speed": 8 } } },
+    "imagemagick": { "webp": { "best": { "quality": 90 } } }
+  }
+}
 ```
+
+`engine` is `sharp` (the default), `squoosh`, `imagemagick`, or `external`. `preset` is `smaller`, `balanced` (the default), or `best`. The Quick Action uses this preset. It does not ask for an engine.
+
+`params` is grouped by engine, then format (`jpeg`, `webp`, `avif`, `png`), then preset. Accepted fields:
+
+| Engine | Format | Fields |
+| --- | --- | --- |
+| sharp | jpeg | `quality`, `mozjpeg`, `progressive`, `trellisQuantisation`, `overshootDeringing`, `optimiseScans` |
+| sharp | webp | `quality`, `effort`, `smartSubsample` |
+| sharp | avif | `quality`, `effort`, `chromaSubsampling` (`4:2:0` or `4:4:4`) |
+| sharp | png | `palette`, `quality`, `effort`, `compressionLevel`, `adaptiveFiltering` |
+| squoosh | jpeg | `quality` |
+| squoosh | webp | `quality`, `method` |
+| squoosh | avif | `cqLevel` (0 is highest, 63 is lowest), `speed`, `subsample` |
+| squoosh | png | `level` |
+| imagemagick | jpeg, webp, avif | `quality` |
+| imagemagick | png | `compressionLevel` |
+
+An unknown field, a value of the wrong type, or an unknown engine name fails before any file is encoded. `params` does not change an external command.
+
+### External commands
+
+`"engine": "external"`, or `--engine external`, runs one command per format from `engines.json`. There is no engines file until you copy [engines.example.json](engines.example.json). Each format you list needs `command` and `args`. `values` holds the strings substituted for that preset. A format you leave out cannot be encoded.
+
+```json
+{
+  "webp": {
+    "command": "cwebp",
+    "args": ["-q", "{quality}", "-m", "6", "{input}", "-o", "{output}"],
+    "values": {
+      "smaller": { "quality": "68" },
+      "balanced": { "quality": "78" },
+      "best": { "quality": "86" }
+    }
+  }
+}
+```
+
+`{input}`, `{output}`, and `{preset}` are filled in on every argument. Any other `{name}` must be present in `values` for the preset in use, as a string or a number. A missing name fails that file.
+
+The example file starts from `cjpeg`, `oxipng`, `cwebp`, and `avifenc`. `cjpeg` reads PPM or BMP, not PNG or JPEG, so point `jpeg.command` at a build that accepts your files, or at another encoder. `oxipng` only reads PNG.
 
 ## Finder
 
@@ -70,14 +140,16 @@ Preset starting points for squoosh:
 - JPEG MozJPEG quality 70 / 80 / 88
 - PNG OxiPNG level 2, lossless at every preset
 
-`--engine external` runs one command per format from `~/.config/imgconv/engines.json` (override with `--engines` or `IMGCONV_ENGINES`). [engines.example.json](engines.example.json) is a starting point:
+`--engine imagemagick` runs `magick`, or `convert` when `magick` is not on `PATH`. It auto-orients. Metadata is stripped unless `--keep-metadata` is set.
 
-- JPEG: `cjpeg` (libjpeg-turbo). It reads PPM or BMP, not PNG or JPEG, so point `jpeg.command` at a build that accepts your files, or at another encoder.
-- PNG: `oxipng`, lossless. It only reads PNG.
-- WebP: `cwebp`.
-- AVIF: `avifenc` with libaom. `{quality}` and `{speed}` come from the preset.
+Preset starting points for ImageMagick:
 
-`{input}`, `{output}`, and `{preset}` are filled in too. The Quick Action does not know which encoder is behind the CLI.
+- AVIF quality 50 / 60 / 70
+- WebP quality 68 / 78 / 86
+- JPEG quality 70 / 80 / 88
+- PNG compression level 9
+
+`--engine external` runs the commands in `~/.config/imgconv/engines.json`. The shape of that file, the `{input}` placeholders, and the example tools are in [External commands](#external-commands). The Quick Action does not know which encoder is behind the CLI.
 
 Preset starting points for sharp:
 

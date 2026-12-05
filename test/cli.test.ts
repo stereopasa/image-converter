@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { readEnginesFile } from "../src/engines/external-engine.ts";
@@ -26,7 +27,9 @@ describe("cli", () => {
     assert.equal(help.code, 0);
     assert.match(help.stdout, /imgconv convert/);
     assert.match(help.stdout, /webp, avif, jpeg, png/);
-    assert.match(help.stdout, /sharp \(default\), squoosh, or external/);
+    assert.match(help.stdout, /sharp \(default\), squoosh, imagemagick, or external/);
+    assert.match(help.stdout, /"preset", "engine", and "params"/);
+    assert.match(help.stdout, /engines\.json is the command file for --engine external/);
     assert.equal(formats[0], "webp");
     const version = await run(process.execPath, [path.join(root, "src/cli.ts"), "--version"]);
     assert.equal(version.stdout.trim(), "0.1.0");
@@ -56,6 +59,25 @@ describe("cli", () => {
     ]);
     assert.equal(result.code, 0, result.stderr);
     assert.match(result.stdout, /photo\.webp/);
+  });
+
+  it("uses the engine from config when --engine is omitted", async () => {
+    const dir = await tempDir("imgconv-cli-config-engine-");
+    const input = path.join(dir, "photo.jpg");
+    await writeJpeg(input, 32, 32);
+    const config = path.join(dir, "config.json");
+    await writeFile(config, JSON.stringify({ engine: "squoosh" }));
+    const env = { IMGCONV_CONFIG: config };
+    const result = await run(process.execPath, [path.join(root, "src/cli.ts"), "convert", "--to", "webp", input], { env });
+    assert.equal(result.code, 0, result.stderr);
+    assert.match(result.stdout, /photo\.webp/);
+    const kept = await run(
+      process.execPath,
+      [path.join(root, "src/cli.ts"), "convert", "--to", "avif", "--keep-metadata", input],
+      { env },
+    );
+    assert.equal(kept.code, 1);
+    assert.match(kept.stdout, /squoosh cannot keep metadata/);
   });
 
   it("rejects squoosh when metadata would be kept", async () => {
