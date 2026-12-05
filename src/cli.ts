@@ -5,8 +5,11 @@ import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
 import { convertPaths, renderReport } from "./convert.ts";
 import { createEncoder } from "./create-encoder.ts";
-import { parseFormat, parsePreset, type Preset } from "./formats.ts";
+import { formats, parseFormat, parsePreset, type Preset } from "./formats.ts";
 import { readUserConfig } from "./user-config.ts";
+
+const formatList = formats.join(", ");
+const formatChoice = `${formats.slice(0, -1).join(", ")}, or ${formats[formats.length - 1]}`;
 
 const help = `imgconv convert images and folders.
 
@@ -14,12 +17,12 @@ Usage
   imgconv convert --to <format> [options] <file-or-directory>...
 
 Formats
-  png, jpeg, webp, avif
+  ${formatList}
 
 Options
   --to <format>          Output format. jpeg and jpg are the same.
   --preset <name>        smaller, balanced, or best. Default: balanced, or config.
-  --engine <id>          sharp (default) or external.
+  --engine <id>          sharp (default), squoosh, or external.
   --engines <file>       External command file. Default: ~/.config/imgconv/engines.json.
   --out-dir <dir>        Write results here instead of beside each source.
   --overwrite            Replace an existing result.
@@ -28,7 +31,8 @@ Options
   -v, --version          Show the version.
 
 The original file is never overwritten. A same-format result is named photo.opt.jpg.
-ICC profiles are kept. Other metadata is dropped unless --keep-metadata is set.
+sharp keeps ICC profiles and drops other metadata unless --keep-metadata is set.
+squoosh cannot keep metadata or apply EXIF orientation, so --keep-metadata fails the file.
 
 Config
   ~/.config/imgconv/config.json can set "preset" and "engine".
@@ -71,13 +75,13 @@ async function main(): Promise<void> {
     return;
   }
   if (!parsed.to) {
-    console.error("Pass --to png, jpeg, webp, or avif.");
+    console.error(`Pass --to ${formatChoice}.`);
     process.exitCode = 2;
     return;
   }
   const format = parseFormat(parsed.to);
   if (!format) {
-    console.error(`Unknown format "${parsed.to}". Use png, jpeg, webp, or avif.`);
+    console.error(`Unknown format "${parsed.to}". Use ${formatChoice}.`);
     process.exitCode = 2;
     return;
   }

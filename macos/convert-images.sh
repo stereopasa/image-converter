@@ -32,8 +32,8 @@ if [[ -n "${IMGCONV_FORMAT:-}" ]]; then
 else
   choice="$(
     osascript <<'EOF'
-set formats to {"AVIF", "WebP", "JPEG", "PNG"}
-set picked to choose from list formats with prompt "Convert to" default items {"AVIF"}
+set formats to {"WebP", "AVIF", "JPEG", "PNG"}
+set picked to choose from list formats with prompt "Convert to" default items {"WebP"}
 if picked is false then
   return ""
 end if

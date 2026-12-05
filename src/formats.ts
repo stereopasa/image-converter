@@ -1,4 +1,4 @@
-export const formats = ["png", "jpeg", "webp", "avif"] as const;
+export const formats = ["webp", "avif", "jpeg", "png"] as const;
 export type Format = (typeof formats)[number];
 
 export const presets = ["smaller", "balanced", "best"] as const;

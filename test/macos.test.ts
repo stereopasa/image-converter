@@ -35,5 +35,9 @@ describe("macos quick action", () => {
     assert.equal(help.stdout.trim(), "0.1.0");
     const script = await readFile(path.join(home, ".local/share/imgconv/convert-images.sh"), "utf8");
     assert.match(script, /IMGCONV_FORMAT/);
+    assert.match(script, /default items \{"WebP"\}/);
+    const source = await readFile(path.join(root, "macos/convert-images.sh"), "utf8");
+    assert.match(source, /set formats to \{"WebP", "AVIF", "JPEG", "PNG"\}/);
+    assert.match(source, /default items \{"WebP"\}/);
   });
 });

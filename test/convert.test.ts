@@ -5,6 +5,7 @@ import { describe, it } from "node:test";
 import { convertPaths, summaryLine } from "../src/convert.ts";
 import { createExternalEncoder } from "../src/engines/external-engine.ts";
 import { createSharpEncoder } from "../src/engines/sharp-engine.ts";
+import { createSquooshEncoder } from "../src/engines/squoosh-engine.ts";
 import { tempDir, writeJpeg, writePng } from "./helpers.ts";
 
 const encoder = createSharpEncoder();
@@ -116,6 +117,45 @@ copyFileSync(process.argv[3], process.argv[4]);
         keepMetadata: false,
       }),
     );
+  });
+
+  it("encodes jpeg with squoosh into webp, avif, jpeg, and png", async () => {
+    const dir = await tempDir("imgconv-squoosh-");
+    const input = path.join(dir, "photo.jpg");
+    await writeJpeg(input, 48, 48);
+    const squoosh = createSquooshEncoder();
+
+    for (const format of ["webp", "avif", "jpeg", "png"] as const) {
+      const results = await convertPaths({
+        inputs: [input],
+        format,
+        preset: "balanced",
+        encoder: squoosh,
+        overwrite: false,
+        keepMetadata: false,
+      });
+      const result = results[0];
+      assert.equal(result?.status, "converted", result?.message);
+      assert.ok(result?.outputPath);
+      const bytes = await readFile(result.outputPath);
+      assert.equal(isFormat(bytes, format), true, format);
+    }
+  });
+
+  it("fails a squoosh encode that asks to keep metadata", async () => {
+    const dir = await tempDir("imgconv-squoosh-meta-");
+    const input = path.join(dir, "photo.jpg");
+    await writeJpeg(input, 16, 16);
+    const results = await convertPaths({
+      inputs: [input],
+      format: "webp",
+      preset: "balanced",
+      encoder: createSquooshEncoder(),
+      overwrite: false,
+      keepMetadata: true,
+    });
+    assert.equal(results[0]?.status, "failed");
+    assert.match(results[0]?.message ?? "", /squoosh cannot keep metadata/);
   });
 
   it("fails the second file when two inputs share an output name", async () => {

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { readEnginesFile } from "../src/engines/external-engine.ts";
+import { formats } from "../src/formats.ts";
 import { root, run, tempDir, writeJpeg } from "./helpers.ts";
 
 describe("cli", () => {
@@ -24,6 +25,9 @@ describe("cli", () => {
     const help = await run(process.execPath, [path.join(root, "src/cli.ts"), "--help"]);
     assert.equal(help.code, 0);
     assert.match(help.stdout, /imgconv convert/);
+    assert.match(help.stdout, /webp, avif, jpeg, png/);
+    assert.match(help.stdout, /sharp \(default\), squoosh, or external/);
+    assert.equal(formats[0], "webp");
     const version = await run(process.execPath, [path.join(root, "src/cli.ts"), "--version"]);
     assert.equal(version.stdout.trim(), "0.1.0");
   });
@@ -35,5 +39,40 @@ describe("cli", () => {
     assert.equal(engines.webp?.command, "cwebp");
     assert.equal(engines.avif?.command, "avifenc");
     assert.equal(engines.avif?.values?.balanced?.quality, "60");
+  });
+
+  it("converts with the squoosh engine", async () => {
+    const dir = await tempDir("imgconv-cli-squoosh-");
+    const input = path.join(dir, "photo.jpg");
+    await writeJpeg(input, 32, 32);
+    const result = await run(process.execPath, [
+      path.join(root, "src/cli.ts"),
+      "convert",
+      "--engine",
+      "squoosh",
+      "--to",
+      "webp",
+      input,
+    ]);
+    assert.equal(result.code, 0, result.stderr);
+    assert.match(result.stdout, /photo\.webp/);
+  });
+
+  it("rejects squoosh when metadata would be kept", async () => {
+    const dir = await tempDir("imgconv-cli-squoosh-meta-");
+    const input = path.join(dir, "photo.jpg");
+    await writeJpeg(input, 16, 16);
+    const result = await run(process.execPath, [
+      path.join(root, "src/cli.ts"),
+      "convert",
+      "--engine",
+      "squoosh",
+      "--to",
+      "webp",
+      "--keep-metadata",
+      input,
+    ]);
+    assert.equal(result.code, 1);
+    assert.match(result.stdout, /squoosh cannot keep metadata/);
   });
 });

@@ -1,4 +1,4 @@
-import { mkdir, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { arch, cpus, platform, totalmem } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -99,9 +99,9 @@ async function render(images: Fixture[], measured: Row[], usedJobs: BenchJob[]):
     "",
     "The raster files are the demos linked from [squoosh.app](https://squoosh.app): large photo, artwork, and device screen, from the [Squoosh repository](https://github.com/GoogleChromeLabs/squoosh/tree/dev/src/shared/prerendered-app/Intro/imgs/demos). The fourth demo is an SVG icon. This converter does not take SVG, so that file is downloaded and then skipped.",
     "",
-    "Each row is one encode. Quality knobs are the preset for that tool. They are not matched to the same visual score, so a smaller file is not by itself a better picture. `sharp` is the encoder the `imgconv` CLI uses.",
+    "Each row is one encode. Quality knobs are the preset for that tool. They are not matched to the same visual score, so a smaller file is not by itself a better picture. `sharp` is the default `imgconv` encoder. `squoosh` is available with `--engine squoosh`.",
     "",
-    "ImageMagick 6.9 writes the same WebP bytes for every `-quality` value here, so its three WebP rows are one default encode repeated. `@frostoven/squoosh-cli` 0.9.1 does not start on Node 24: the launcher still passes `--no-experimental-fetch`, and the wasm loader then gives `fetch` a filesystem path.",
+    "Squoosh rows come from `@frostoven/libsquoosh`, because the `squoosh-cli` launcher's `--no-experimental-fetch` is invalid on this Node. AVIF `cqLevel` runs from 0 (highest quality) to 63, the opposite of sharp's quality number.",
     "",
     "## Machine",
     "",
@@ -184,7 +184,10 @@ function winners(measured: Row[]): { image: string; format: string; preset: stri
 }
 
 async function versionLines(): Promise<string[]> {
-  const lines = [`sharp ${sharp.versions.sharp}, libvips ${sharp.versions.vips}, mozjpeg ${sharp.versions.mozjpeg ?? "n/a"}, heif ${sharp.versions.heif ?? "n/a"}`];
+  const lines = [
+    `sharp ${sharp.versions.sharp}, libvips ${sharp.versions.vips}, mozjpeg ${sharp.versions.mozjpeg ?? "n/a"}, heif ${sharp.versions.heif ?? "n/a"}`,
+    `@frostoven/libsquoosh ${await libSquooshVersion()}`,
+  ];
   const probes: [string, string[]][] = [
     ["avifenc", ["--version"]],
     ["cwebp", ["-version"]],
@@ -192,16 +195,20 @@ async function versionLines(): Promise<string[]> {
     ["jpegoptim", ["--version"]],
     ["oxipng", ["--version"]],
     ["convert", ["-version"]],
-    ["squoosh-cli", ["--version"]],
   ];
   for (const [command, args] of probes) {
     if (!(await commandExists(command))) {
-      const reason = command === "squoosh-cli" ? "not on PATH (0.9.1 does not start on Node 24)" : "not installed";
-      lines.push(`${command}: ${reason}`);
+      lines.push(`${command}: not installed`);
       continue;
     }
     const version = await toolVersion(command, args);
     lines.push(version ? `${command}: ${version}` : `${command} installed`);
   }
   return lines;
+}
+
+async function libSquooshVersion(): Promise<string> {
+  const packagePath = fileURLToPath(new URL("../node_modules/@frostoven/libsquoosh/package.json", import.meta.url));
+  const parsed = JSON.parse(await readFile(packagePath, "utf8")) as { version?: string };
+  return parsed.version ?? "unknown";
 }

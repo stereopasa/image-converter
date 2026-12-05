@@ -3,7 +3,8 @@ import { access, copyFile, mkdtemp, rename, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createSharpEncoder } from "../src/engines/sharp-engine.ts";
-import { extensionFor, presets, type Format, type Preset } from "../src/formats.ts";
+import { createSquooshEncoder, describeSquooshPreset } from "../src/engines/squoosh-engine.ts";
+import { presets, type Format, type Preset } from "../src/formats.ts";
 import { describeSharpPreset } from "../src/presets.ts";
 import { captureCommand, runCommand } from "../src/run-command.ts";
 
@@ -12,7 +13,6 @@ const jpegQuality = { smaller: 70, balanced: 80, best: 88 } satisfies Record<Pre
 const webpQuality = { smaller: 68, balanced: 78, best: 86 } satisfies Record<Preset, number>;
 const avifQuality = { smaller: 50, balanced: 60, best: 70 } satisfies Record<Preset, number>;
 const avifSpeed = { smaller: 8, balanced: 6, best: 4 } satisfies Record<Preset, number>;
-const squooshCq = { smaller: 40, balanced: 33, best: 24 } satisfies Record<Preset, number>;
 
 export interface BenchJob {
   converter: string;
@@ -173,56 +173,31 @@ export async function buildJobs(): Promise<BenchJob[]> {
     }
   }
 
-  if (await commandExists("squoosh-cli")) {
-    for (const format of ["avif", "webp", "jpeg", "png"] as const) {
-      jobs.push(squooshJob(format, "balanced"));
+  const squoosh = createSquooshEncoder();
+  for (const format of ["avif", "webp", "jpeg"] as const) {
+    for (const preset of presets) {
+      jobs.push({
+        converter: "squoosh",
+        format,
+        preset,
+        settings: describeSquooshPreset(format, preset),
+        accepts: jpegOrPng,
+        encode: (input, output) =>
+          squoosh.encode({ inputPath: input, outputPath: output, format, preset, keepMetadata: false }),
+      });
     }
   }
+  jobs.push({
+    converter: "squoosh",
+    format: "png",
+    preset: "balanced",
+    settings: describeSquooshPreset("png", "balanced"),
+    accepts: jpegOrPng,
+    encode: (input, output) =>
+      squoosh.encode({ inputPath: input, outputPath: output, format: "png", preset: "balanced", keepMetadata: false }),
+  });
 
   return jobs;
-}
-
-function squooshJob(format: Format, preset: Preset): BenchJob {
-  const flag = squooshFlag(format);
-  const config = squooshConfig(format, preset);
-  return {
-    converter: "squoosh",
-    format,
-    preset,
-    settings: `squoosh-cli --${flag} ${JSON.stringify(config)}`,
-    accepts: jpegOrPng,
-    encode: (input, output) => encodeSquoosh(flag, config, input, output, format),
-  };
-}
-
-function squooshFlag(format: Format): string {
-  if (format === "jpeg") return "mozjpeg";
-  if (format === "png") return "oxipng";
-  return format;
-}
-
-function squooshConfig(format: Format, preset: Preset): Record<string, number> {
-  if (format === "jpeg") return { quality: jpegQuality[preset] };
-  if (format === "webp") return { quality: webpQuality[preset], method: 6 };
-  if (format === "png") return { level: 2 };
-  return { cqLevel: squooshCq[preset], speed: avifSpeed[preset], subsample: 1 };
-}
-
-async function encodeSquoosh(
-  flag: string,
-  config: Record<string, number>,
-  input: string,
-  output: string,
-  format: Format,
-): Promise<void> {
-  const directory = await mkdtemp(path.join(tmpdir(), "imgconv-squoosh-"));
-  try {
-    await runCommand("squoosh-cli", ["--output-dir", directory, `--${flag}`, JSON.stringify(config), input]);
-    const produced = path.join(directory, `${path.parse(input).name}${extensionFor(format)}`);
-    await rename(produced, output);
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
 }
 
 async function encodeJpegoptim(input: string, output: string, quality: number): Promise<void> {

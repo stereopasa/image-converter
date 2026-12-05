@@ -16,6 +16,7 @@
     "bench": "node bench/benchmark.ts"
   },
   "dependencies": {
+    "@frostoven/libsquoosh": "^0.4.8",
     "sharp": "^0.35.6"
   },
   "devDependencies": {
