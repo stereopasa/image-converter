@@ -57,9 +57,9 @@
         "best": { "quality": 86, "method": 6 }
       },
       "avif": {
-        "smaller": { "cqLevel": 40, "speed": 8, "subsample": 1 },
-        "balanced": { "cqLevel": 33, "speed": 6, "subsample": 1 },
-        "best": { "cqLevel": 24, "speed": 4, "subsample": 1 }
+        "smaller": { "quality": 37, "speed": 8, "subsample": 1 },
+        "balanced": { "quality": 48, "speed": 6, "subsample": 1 },
+        "best": { "quality": 62, "speed": 4, "subsample": 1 }
       },
       "png": {
         "smaller": { "level": 2 },

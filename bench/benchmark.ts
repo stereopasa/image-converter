@@ -101,7 +101,7 @@ async function render(images: Fixture[], measured: Row[], usedJobs: BenchJob[]):
     "",
     "Each row is one encode. Quality knobs are the preset for that tool. They are not matched to the same visual score, so a smaller file is not by itself a better picture. `sharp` is the default `imgconv` encoder. `squoosh` is available with `--engine squoosh`.",
     "",
-    "Squoosh rows come from `@frostoven/libsquoosh`, because the `squoosh-cli` launcher's `--no-experimental-fetch` is invalid on this Node. AVIF `cqLevel` runs from 0 (highest quality) to 63, the opposite of sharp's quality number.",
+    "Squoosh rows come from the codecs in `vendor/squoosh` (see `src/engines/squoosh-codecs/SQUOOSH_PIN`). AVIF `quality` runs from 0 (lowest) to 100 (lossless), the same direction as sharp's quality number.",
     "",
     "## Machine",
     "",
@@ -186,7 +186,7 @@ function winners(measured: Row[]): { image: string; format: string; preset: stri
 async function versionLines(): Promise<string[]> {
   const lines = [
     `sharp ${sharp.versions.sharp}, libvips ${sharp.versions.vips}, mozjpeg ${sharp.versions.mozjpeg ?? "n/a"}, heif ${sharp.versions.heif ?? "n/a"}`,
-    `@frostoven/libsquoosh ${await libSquooshVersion()}`,
+    `squoosh ${await squooshPin()} (MozJPEG 4.1.5, libwebp 1.6.0, libavif 1.4.2, libaom 3.15.0, oxipng 10.2)`,
   ];
   const probes: [string, string[]][] = [
     ["avifenc", ["--version"]],
@@ -207,8 +207,8 @@ async function versionLines(): Promise<string[]> {
   return lines;
 }
 
-async function libSquooshVersion(): Promise<string> {
-  const packagePath = fileURLToPath(new URL("../node_modules/@frostoven/libsquoosh/package.json", import.meta.url));
-  const parsed = JSON.parse(await readFile(packagePath, "utf8")) as { version?: string };
-  return parsed.version ?? "unknown";
+async function squooshPin(): Promise<string> {
+  const pinPath = fileURLToPath(new URL("../src/engines/squoosh-codecs/SQUOOSH_PIN", import.meta.url));
+  const pin = (await readFile(pinPath, "utf8")).trim();
+  return pin.slice(0, 12) || "unknown";
 }

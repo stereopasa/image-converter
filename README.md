@@ -53,7 +53,7 @@ cp engines.example.json ~/.config/imgconv/engines.json
   "preset": "smaller",
   "params": {
     "sharp": { "jpeg": { "balanced": { "quality": 82 } } },
-    "squoosh": { "avif": { "smaller": { "cqLevel": 45, "speed": 8 } } },
+    "squoosh": { "avif": { "smaller": { "quality": 30, "speed": 8 } } },
     "imagemagick": { "webp": { "best": { "quality": 90 } } }
   }
 }
@@ -71,7 +71,7 @@ cp engines.example.json ~/.config/imgconv/engines.json
 | sharp | png | `palette`, `quality`, `effort`, `compressionLevel`, `adaptiveFiltering` |
 | squoosh | jpeg | `quality` |
 | squoosh | webp | `quality`, `method` |
-| squoosh | avif | `cqLevel` (0 is highest, 63 is lowest), `speed`, `subsample` |
+| squoosh | avif | `quality` (0 is lowest, 100 is lossless), `speed`, `subsample` |
 | squoosh | png | `level` |
 | imagemagick | jpeg, webp, avif | `quality` |
 | imagemagick | png | `compressionLevel` |
@@ -131,11 +131,11 @@ In Finder, select images and/or folders, then right-click, **Quick Actions**, an
 
 `sharp` is the default. It encodes all four formats through libvips.
 
-`--engine squoosh` encodes with the codecs from [@frostoven/libsquoosh](https://squoosh.frostoven.com/cli/) (MozJPEG, WebP, AVIF, OxiPNG), the library behind `@frostoven/squoosh-cli`. The published launcher re-execs Node with `--no-experimental-fetch`, which current Node rejects, so imgconv calls the library in-process. Squoosh does not keep metadata and does not apply EXIF orientation. `--keep-metadata` fails the file instead of dropping GPS quietly.
+`--engine squoosh` encodes with the MozJPEG, WebP, AVIF, and OxiPNG builds from the [Squoosh](https://github.com/GoogleChromeLabs/squoosh) submodule (`vendor/squoosh`, commit recorded in `src/engines/squoosh-codecs/SQUOOSH_PIN`). imgconv decodes with sharp and calls those wasm encoders in-process. Squoosh does not keep metadata and does not apply EXIF orientation. `--keep-metadata` fails the file instead of dropping GPS quietly. `scripts/build-squoosh-codecs.sh` rebuilds the four codecs for Node after the pin moves.
 
 Preset starting points for squoosh:
 
-- AVIF cqLevel 40 / 33 / 24 (0 is highest quality, 63 is lowest), speed 8 / 6 / 4, 4:2:0
+- AVIF quality 37 / 48 / 62 (0 is lowest, 100 is lossless), speed 8 / 6 / 4, 4:2:0
 - WebP quality 68 / 78 / 86, method 6
 - JPEG MozJPEG quality 70 / 80 / 88
 - PNG OxiPNG level 2, lossless at every preset
@@ -170,7 +170,7 @@ npm run bench
 
 The SVG is the 13KB Squoosh icon. It is not a PNG, JPEG, WebP, or AVIF input, so the benchmark records it and does not encode it.
 
-Installed tools are picked up automatically: `avifenc`, `cwebp`, `cjpeg` (with ImageMagick for the PPM decode), `jpegoptim` (JPEG sources only), `oxipng` (PNG sources only), and ImageMagick. Squoosh is always included through `@frostoven/libsquoosh`, because the [`squoosh-cli`](https://squoosh.frostoven.com/cli/) launcher passes `--no-experimental-fetch`, which current Node rejects. Its AVIF `cqLevel` goes from 0 (highest quality) to 63, the opposite direction from sharp's quality number. The results file prints the settings that were actually used.
+Installed tools are picked up automatically: `avifenc`, `cwebp`, `cjpeg` (with ImageMagick for the PPM decode), `jpegoptim` (JPEG sources only), `oxipng` (PNG sources only), and ImageMagick. Squoosh is always included from the submodule codecs. Its AVIF `quality` goes from 0 (lowest) to 100 (lossless), the same direction as sharp's quality number. The results file prints the settings that were actually used.
 
 Those settings are not tuned to the same visual score. Use the table to compare size and time, not to declare a winner on quality.
 

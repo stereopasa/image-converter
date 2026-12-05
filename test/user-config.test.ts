@@ -14,7 +14,7 @@ describe("user config", () => {
     assert.equal(config.params?.sharp?.jpeg?.balanced?.mozjpeg, true);
     assert.equal(config.params?.sharp?.avif?.best?.effort, 8);
     assert.equal(config.params?.sharp?.avif?.best?.chromaSubsampling, "4:2:0");
-    assert.equal(config.params?.squoosh?.avif?.smaller?.cqLevel, 40);
+    assert.equal(config.params?.squoosh?.avif?.smaller?.quality, 37);
     assert.equal(config.params?.squoosh?.webp?.balanced?.method, 6);
     assert.equal(config.params?.imagemagick?.png?.balanced?.compressionLevel, 9);
     assert.equal(config.params?.imagemagick?.jpeg?.best?.quality, 88);
@@ -40,7 +40,7 @@ describe("user config", () => {
 
   it("rejects a preset value with the wrong type", async () => {
     const file = await writeConfig({
-      params: { squoosh: { avif: { smaller: { cqLevel: "45" } } } },
+      params: { squoosh: { avif: { smaller: { quality: "45" } } } },
     });
     await assert.rejects(() => readUserConfig(file), /must be a number/);
   });

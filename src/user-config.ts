@@ -58,7 +58,7 @@ export interface SquooshPngParams {
 }
 
 export interface SquooshAvifParams {
-  cqLevel?: number;
+  quality?: number;
   speed?: number;
   subsample?: number;
 }
@@ -138,7 +138,7 @@ const squooshWebpFields = {
 } as const satisfies Record<keyof SquooshWebpParams, FieldKind>;
 
 const squooshAvifFields = {
-  cqLevel: "number",
+  quality: "number",
   speed: "number",
   subsample: "number",
 } as const satisfies Record<keyof SquooshAvifParams, FieldKind>;

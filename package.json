@@ -13,10 +13,10 @@
     "imgconv": "node src/cli.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --test test/*.test.ts",
-    "bench": "node bench/benchmark.ts"
+    "bench": "node bench/benchmark.ts",
+    "build:squoosh": "sh scripts/build-squoosh-codecs.sh"
   },
   "dependencies": {
-    "@frostoven/libsquoosh": "^0.4.8",
     "sharp": "^0.35.6"
   },
   "devDependencies": {

@@ -1,0 +1,4 @@
+[submodule "squoosh"]
+	path = vendor/squoosh
+	url = https://github.com/GoogleChromeLabs/squoosh.git
+	branch = ja/update-codecs
