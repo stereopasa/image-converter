@@ -1,0 +1,1308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Compare</title>
+  <script>
+    try {
+      const stored = sessionStorage.getItem('compare-library')
+      const narrow = matchMedia('(max-width: 720px)').matches
+      if (stored === 'closed' || (stored !== 'open' && narrow)) {
+        document.documentElement.classList.add('library-closed')
+      }
+    } catch (error) {
+      /* sessionStorage can be blocked */
+    }
+  </script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #121212;
+      --panel: #181818;
+      --stage: #0e0e0e;
+      --line: #2c2c2c;
+      --text: #f3f3f3;
+      --muted: #8f8f8f;
+      --b: #8eb6ff;
+      --ease: cubic-bezier(0.2, 0, 0, 1);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      height: 100%;
+      height: 100dvh;
+      margin: 0;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font: 13px/1.35 ui-sans-serif, system-ui, sans-serif;
+    }
+
+    button, input { font: inherit; color: inherit; }
+
+    button {
+      border: 0;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    button:focus-visible,
+    input:focus-visible,
+    label:focus-within {
+      outline: 2px solid var(--b);
+      outline-offset: 2px;
+    }
+
+    .app {
+      position: relative;
+      display: flex;
+      height: 100%;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .library {
+      width: 300px;
+      flex: none;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+      background: var(--panel);
+      border-right: 1px solid var(--line);
+      transition: width 180ms var(--ease);
+    }
+
+    html.library-closed .library {
+      width: 0;
+      border-right-width: 0;
+    }
+
+    .scrim {
+      display: none;
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      border: 0;
+      padding: 0;
+      background: rgb(0 0 0 / 50%);
+    }
+
+    .library-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 14px 10px;
+      padding-top: max(14px, env(safe-area-inset-top));
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+
+    .pick {
+      border-radius: 6px;
+      padding: 5px 8px;
+      background: #2a2a2a;
+      transition: transform 120ms var(--ease), background-color 80ms var(--ease);
+    }
+
+    .pick:hover { background: #343434; }
+    .pick:active { transform: scale(0.97); }
+
+    .thumbs {
+      list-style: none;
+      margin: 0;
+      padding: 0 8px 12px;
+      overflow: auto;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .thumb {
+      display: grid;
+      grid-template-columns: 52px minmax(0, 1fr) auto;
+      gap: 8px;
+      align-items: center;
+      padding: 6px;
+      border-radius: 8px;
+    }
+
+    .thumb.is-a { box-shadow: inset 2px 0 0 var(--text); }
+    .thumb.is-b { box-shadow: inset -2px 0 0 var(--b); }
+    .thumb.is-a.is-b { box-shadow: inset 2px 0 0 var(--text), inset -2px 0 0 var(--b); }
+
+    .thumb img {
+      width: 52px;
+      height: 52px;
+      object-fit: contain;
+      background:
+        linear-gradient(45deg, #2a2a2a 25%, transparent 25%),
+        linear-gradient(-45deg, #2a2a2a 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #2a2a2a 75%),
+        linear-gradient(-45deg, transparent 75%, #2a2a2a 75%);
+      background-size: 12px 12px;
+      background-position: 0 0, 0 6px, 6px -6px, -6px 0;
+      background-color: #1a1a1a;
+      border-radius: 4px;
+    }
+
+    .name {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .sub {
+      display: block;
+      margin-top: 2px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sub.error { color: #ffb4b4; }
+
+    .assign { display: flex; gap: 4px; }
+
+    .assign button {
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      background: #242424;
+      color: var(--muted);
+      transition: transform 120ms var(--ease), background-color 80ms var(--ease), color 80ms var(--ease);
+    }
+
+    .assign button:hover { background: #303030; color: var(--text); }
+    .assign button:active { transform: scale(0.96); }
+    .assign button[aria-pressed="true"] { background: #f3f3f3; color: #141414; }
+    .assign button[data-assign="b"][aria-pressed="true"] { background: var(--b); color: #141414; }
+    .assign button:disabled { opacity: 0.4; cursor: default; transform: none; }
+
+    .drop-hint {
+      margin: 0;
+      padding: 8px 14px 14px;
+      color: var(--muted);
+    }
+
+    .stage {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: var(--stage);
+    }
+
+    .toolbar {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px 12px;
+      padding-top: max(10px, env(safe-area-inset-top));
+      padding-left: max(12px, env(safe-area-inset-left));
+      padding-right: max(12px, env(safe-area-inset-right));
+      border-bottom: 1px solid var(--line);
+      background: var(--stage);
+    }
+
+    .toolbar-lead {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .library-toggle {
+      border-radius: 6px;
+      padding: 6px 10px;
+      background: #2a2a2a;
+      white-space: nowrap;
+      transition: transform 120ms var(--ease), background-color 80ms var(--ease);
+    }
+
+    .library-toggle:hover { background: #343434; }
+    .library-toggle:active { transform: scale(0.97); }
+    .library-toggle[aria-expanded="true"] { background: #3a3a3a; }
+
+    .toolbar-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 12px;
+      min-width: 0;
+    }
+
+    .modes {
+      display: flex;
+      padding: 2px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #101010;
+    }
+
+    .modes button {
+      border-radius: 6px;
+      padding: 6px 10px;
+      color: var(--muted);
+      transition: background-color 80ms var(--ease), color 80ms var(--ease);
+    }
+
+    .modes button:hover { color: var(--text); }
+    .modes button[aria-pressed="true"] { background: #2c2c2c; color: var(--text); }
+
+    .slots {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .slot {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 8px;
+      align-items: center;
+      min-width: 0;
+      min-height: 44px;
+      padding: 6px 8px;
+      border: 1px dashed #3a3a3a;
+      border-radius: 8px;
+    }
+
+    .slot.filled { border-style: solid; border-color: var(--line); }
+    .slot.over { border-color: var(--text); background: #1c1c1c; }
+
+    .badge {
+      width: 22px;
+      height: 22px;
+      display: grid;
+      place-items: center;
+      border-radius: 6px;
+      background: #2a2a2a;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .slot[data-slot="b"] .badge { color: var(--b); }
+
+    .slot > div { min-width: 0; }
+    .slot .name { font-size: 12px; }
+    .slot .sub { margin: 0; }
+
+    .options {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      color: var(--muted);
+    }
+
+    #hold {
+      border-radius: 6px;
+      padding: 6px 10px;
+      background: #2a2a2a;
+      color: var(--text);
+      white-space: nowrap;
+      transition: transform 120ms var(--ease), background-color 80ms var(--ease);
+    }
+
+    #hold:hover { background: #343434; }
+    #hold:active,
+    #hold[aria-pressed="true"] { transform: scale(0.97); background: var(--b); color: #141414; }
+
+    #auto-label:not([hidden]),
+    #threshold-label:not([hidden]) {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    #threshold { width: 120px; accent-color: var(--text); }
+    #threshold-value { font-variant-numeric: tabular-nums; min-width: 2.6em; }
+
+    .keys { color: var(--muted); }
+
+    kbd {
+      display: inline-block;
+      min-width: 1.2em;
+      padding: 0 4px;
+      border: 1px solid #3a3a3a;
+      border-radius: 4px;
+      font: inherit;
+      text-align: center;
+    }
+
+    .status {
+      min-height: 1.2em;
+      margin: 0;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .viewport {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+      background: var(--stage);
+    }
+
+    .empty {
+      position: absolute;
+      inset: 0;
+      margin: 0;
+      padding: 24px;
+      color: var(--muted);
+      text-align: center;
+      pointer-events: none;
+    }
+
+    .empty:not([hidden]) {
+      display: grid;
+      place-items: center;
+    }
+
+    .frame {
+      position: absolute;
+      top: 0;
+      left: 0;
+      --wipe: 50%;
+      background-color: #161616;
+      background-image:
+        linear-gradient(45deg, #222 25%, transparent 25%),
+        linear-gradient(-45deg, #222 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #222 75%),
+        linear-gradient(-45deg, transparent 75%, #222 75%);
+      background-size: 24px 24px;
+      background-position: 0 0, 0 12px, 12px -12px, -12px 0;
+    }
+
+    .shot {
+      position: absolute;
+      top: 0;
+      left: 0;
+      max-width: none;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+
+    .clip {
+      position: absolute;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: var(--wipe);
+      overflow: hidden;
+    }
+
+    .frame[data-mode="flicker"] .clip,
+    .frame[data-mode="diff"] .clip {
+      width: 100%;
+      overflow: visible;
+    }
+
+    #diff {
+      position: absolute;
+      top: 0;
+      left: 0;
+      max-width: none;
+      visibility: hidden;
+    }
+
+    .frame[data-mode="diff"] #diff { visibility: visible; }
+    .frame[data-mode="diff"] .shot { visibility: hidden; }
+
+    .frame[data-mode="flicker"].show-b #img-a,
+    .frame[data-mode="flicker"]:not(.show-b) #img-b { visibility: hidden; }
+
+    .divider {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: var(--wipe);
+      width: 1px;
+      margin-left: -0.5px;
+      background: #fff;
+      box-shadow: 0 0 0 1px rgb(0 0 0 / 40%);
+      cursor: ew-resize;
+      z-index: 2;
+      touch-action: none;
+    }
+
+    .divider::before {
+      content: "";
+      position: absolute;
+      inset: 0 -16px;
+    }
+
+    .divider::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 22px;
+      height: 22px;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 0 0 1px rgb(0 0 0 / 35%), 0 2px 8px rgb(0 0 0 / 35%);
+    }
+
+    .frame:not([data-mode="wipe"]) .divider { display: none; }
+
+    .tag {
+      position: absolute;
+      top: 12px;
+      z-index: 1;
+      width: 22px;
+      height: 22px;
+      place-items: center;
+      border-radius: 6px;
+      background: rgb(0 0 0 / 72%);
+      font-size: 12px;
+      font-weight: 600;
+      pointer-events: none;
+    }
+
+    .tag:not([hidden]) { display: grid; }
+
+    .tag-a { left: 12px; }
+    .tag-b { right: 12px; color: var(--b); }
+
+    body.drag .library,
+    body.drag .stage { box-shadow: inset 0 0 0 2px var(--text); }
+
+    @media (max-width: 720px) {
+      .toolbar { position: relative; z-index: 4; }
+      .library,
+      .scrim { top: var(--toolbar, 0px); }
+
+      .library {
+        position: absolute;
+        z-index: 3;
+        bottom: 0;
+        left: 0;
+        width: min(100% - 48px, 320px);
+        padding-bottom: env(safe-area-inset-bottom);
+        border-right: 1px solid var(--line);
+        box-shadow: 12px 0 32px rgb(0 0 0 / 35%);
+        transform: translateX(0);
+        transition: transform 180ms var(--ease);
+      }
+
+      .library-head { padding-top: 14px; }
+
+      html.library-closed .library {
+        width: min(100% - 48px, 320px);
+        border-right-color: var(--line);
+        box-shadow: none;
+        transform: translateX(-100%);
+      }
+
+      html:not(.library-closed) .scrim { display: block; }
+
+      .modes { flex: 1; }
+      .modes button { flex: 1; text-align: center; }
+      .keys { display: none; }
+      #threshold { width: min(120px, 28vw); }
+      .viewport { padding-bottom: env(safe-area-inset-bottom); }
+    }
+
+    @media (max-width: 720px), (pointer: coarse) {
+      .library-toggle,
+      .pick,
+      #hold,
+      .modes button {
+        min-height: 44px;
+      }
+
+      .assign button {
+        width: 44px;
+        height: 44px;
+      }
+
+      .divider::before { inset: 0 -22px; }
+      .divider::after { width: 32px; height: 32px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .library { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="library" id="library">
+      <div class="library-head">
+        <h1>Compare</h1>
+        <button type="button" class="pick" id="pick">Add images</button>
+        <input id="file" type="file" hidden multiple accept="image/jpeg,image/png,image/webp,image/avif,image/gif,.jpg,.jpeg,.png,.webp,.avif,.gif">
+      </div>
+      <p class="drop-hint" id="drop-hint">Drop images or a folder here.</p>
+      <ul class="thumbs" id="thumbs"></ul>
+    </aside>
+    <button type="button" class="scrim" id="library-scrim" tabindex="-1" aria-label="Hide images"></button>
+    <section class="stage">
+      <div class="toolbar">
+        <div class="toolbar-top">
+          <div class="toolbar-lead">
+            <button type="button" class="library-toggle" id="library-toggle" aria-expanded="true" aria-controls="library">Images</button>
+            <div class="modes" role="group" aria-label="Comparison">
+            <button type="button" data-mode="wipe" aria-pressed="true">Wipe</button>
+            <button type="button" data-mode="flicker" aria-pressed="false">Flicker</button>
+            <button type="button" data-mode="diff" aria-pressed="false">Difference</button>
+            </div>
+          </div>
+          <div class="options">
+            <span class="keys" id="wipe-keys"><kbd>←</kbd> <kbd>→</kbd></span>
+            <button type="button" id="hold" hidden>Hold for B</button>
+            <span class="keys" id="flicker-keys" hidden><kbd>Space</kbd></span>
+            <label id="auto-label" hidden>
+              <input type="checkbox" id="auto"> Auto
+            </label>
+            <label id="threshold-label" hidden title="Lower catches smaller differences">
+              Threshold
+              <input type="range" id="threshold" min="0" max="1" step="0.01" value="0.1" aria-label="Difference threshold">
+              <span id="threshold-value">0.10</span>
+            </label>
+          </div>
+        </div>
+        <div class="slots">
+          <div class="slot" id="slot-a" data-slot="a">
+            <span class="badge">A</span>
+            <div>
+              <span class="name" id="name-a">Drop an image for A</span>
+              <span class="sub" id="meta-a"></span>
+            </div>
+          </div>
+          <div class="slot" id="slot-b" data-slot="b">
+            <span class="badge">B</span>
+            <div>
+              <span class="name" id="name-b">Drop an image for B</span>
+              <span class="sub" id="meta-b"></span>
+            </div>
+          </div>
+        </div>
+        <p class="status" id="status"></p>
+      </div>
+      <div class="viewport" id="viewport">
+        <div class="frame" id="frame" data-mode="wipe" hidden>
+          <img class="shot" id="img-b" alt="">
+          <div class="clip" id="clip">
+            <img class="shot" id="img-a" alt="">
+          </div>
+          <canvas id="diff"></canvas>
+          <div class="divider panzoom-exclude" id="divider" role="slider" aria-label="Wipe" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" tabindex="0"></div>
+        </div>
+        <p class="empty" id="empty">Drop images or a folder, then choose A and B.</p>
+        <span class="tag tag-a" id="tag-a" hidden>A</span>
+        <span class="tag tag-b" id="tag-b" hidden>B</span>
+      </div>
+    </section>
+  </div>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "@panzoom/panzoom": "https://esm.sh/@panzoom/panzoom@4.6.2",
+      "pixelmatch": "https://esm.sh/pixelmatch@7.1.0"
+    }
+  }
+  </script>
+  <script type="module">
+    const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif'])
+    const IMAGE_EXTS = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif'])
+
+    const thumbs = document.querySelector('#thumbs')
+    const dropHint = document.querySelector('#drop-hint')
+    const fileInput = document.querySelector('#file')
+    const viewport = document.querySelector('#viewport')
+    const frame = document.querySelector('#frame')
+    const imgA = document.querySelector('#img-a')
+    const imgB = document.querySelector('#img-b')
+    const diffCanvas = document.querySelector('#diff')
+    const divider = document.querySelector('#divider')
+    const empty = document.querySelector('#empty')
+    const status = document.querySelector('#status')
+    const tagA = document.querySelector('#tag-a')
+    const tagB = document.querySelector('#tag-b')
+    const holdBtn = document.querySelector('#hold')
+    const autoInput = document.querySelector('#auto')
+    const thresholdInput = document.querySelector('#threshold')
+    const thresholdValue = document.querySelector('#threshold-value')
+
+    const items = new Map()
+    let nextId = 1
+    let aId = null
+    let bId = null
+    let mode = 'wipe'
+    let wipe = 0.5
+    let pointerHold = false
+    let keyHold = false
+    let auto = false
+    let phaseB = false
+    let flickerTimer = 0
+    let threshold = 0.1
+    let diffCount = null
+    let diffToken = 0
+    let diffTimer = 0
+    let fittedKey = ''
+    let panzoom = null
+    let pixelmatch = null
+    const pixelCache = new Map()
+    const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
+
+    const emptyMessage = () => {
+      if (items.size === 0) {
+        return document.documentElement.classList.contains('library-closed')
+          ? 'Open Images to add files.'
+          : 'Drop images or a folder, then choose A and B.'
+      }
+      const a = items.get(aId)
+      const b = items.get(bId)
+      if (!a) return 'Choose A.'
+      if (!b) return 'Choose B.'
+      if (a.error || b.error) return 'One of these images could not be decoded.'
+      return 'Decoding…'
+    }
+
+    const isImage = (file) => {
+      if (IMAGE_TYPES.has(file.type)) return true
+      const ext = file.name.split('.').pop()?.toLowerCase()
+      return IMAGE_EXTS.has(ext)
+    }
+
+    const formatBytes = (bytes) => {
+      if (bytes < 1024) return `${bytes} B`
+      const kb = bytes / 1024
+      if (kb < 1024) return `${kb < 10 ? kb.toFixed(1) : kb.toFixed(0)} KB`
+      return `${(kb / 1024).toFixed(2)} MB`
+    }
+
+    const metaLine = (item) => {
+      if (!item) return ''
+      if (item.error) return item.error
+      const size = formatBytes(item.file.size)
+      if (!item.img) return size
+      return `${item.width}×${item.height} · ${size}`
+    }
+
+    const clamp = (value, min, max) => Math.min(max, Math.max(min, value))
+
+    const readEntries = (reader) => new Promise((resolve, reject) => {
+      const all = []
+      const read = () => {
+        reader.readEntries((batch) => {
+          if (!batch.length) resolve(all)
+          else {
+            all.push(...batch)
+            read()
+          }
+        }, reject)
+      }
+      read()
+    })
+
+    const fileOf = (entry) => new Promise((resolve, reject) => entry.file(resolve, reject))
+
+    const collect = async (entry, prefix) => {
+      if (entry.isFile) {
+        const file = await fileOf(entry)
+        return [{ file, path: prefix + file.name }]
+      }
+      if (!entry.isDirectory) return []
+      const children = await readEntries(entry.createReader())
+      const nested = []
+      for (const child of children) nested.push(...await collect(child, `${prefix}${entry.name}/`))
+      return nested
+    }
+
+    const filesFromList = (list) => [...list].map((file) => ({
+      file,
+      path: file.webkitRelativePath || file.name,
+    }))
+
+    const filesFromDrop = async (data) => {
+      const entries = [...data.items].map((item) => item.webkitGetAsEntry?.()).filter(Boolean)
+      if (!entries.length) return filesFromList(data.files)
+      const collected = []
+      for (const entry of entries) collected.push(...await collect(entry, ''))
+      return collected
+    }
+
+    const existing = (file, path) => [...items.values()].find((item) =>
+      item.path === path && item.file.size === file.size && item.file.lastModified === file.lastModified)
+
+    const loadImage = (url) => new Promise((resolve, reject) => {
+      const img = new Image()
+      img.onload = () => resolve(img)
+      img.onerror = () => reject(new Error('Could not decode'))
+      img.src = url
+    })
+
+    const ordered = () => [...items.values()].sort((a, b) =>
+      a.path.localeCompare(b.path, undefined, { numeric: true }))
+
+    const paintAssign = () => {
+      for (const row of thumbs.querySelectorAll('.thumb')) {
+        row.classList.toggle('is-a', row.dataset.id === aId)
+        row.classList.toggle('is-b', row.dataset.id === bId)
+      }
+      for (const button of thumbs.querySelectorAll('[data-assign]')) {
+        const on = button.dataset.id === (button.dataset.assign === 'a' ? aId : bId)
+        button.setAttribute('aria-pressed', String(on))
+      }
+    }
+
+    const updateThumb = (item) => {
+      const row = thumbs.querySelector(`[data-id="${item.id}"]`)
+      if (!row) return
+      const sub = row.querySelector('.sub')
+      sub.textContent = item.error || metaLine(item)
+      sub.classList.toggle('error', Boolean(item.error))
+      for (const button of row.querySelectorAll('button')) button.disabled = Boolean(item.error)
+    }
+
+    const renderLibrary = () => {
+      dropHint.hidden = items.size > 0
+      const list = ordered()
+      thumbs.replaceChildren()
+      for (const item of list) {
+        const row = document.createElement('li')
+        row.className = 'thumb'
+        row.dataset.id = item.id
+        row.draggable = true
+        const preview = document.createElement('img')
+        preview.src = item.url
+        preview.alt = ''
+        const copy = document.createElement('div')
+        const name = document.createElement('span')
+        name.className = 'name'
+        name.textContent = item.path
+        name.title = item.path
+        const sub = document.createElement('span')
+        sub.className = 'sub'
+        sub.textContent = metaLine(item)
+        if (item.error) sub.classList.add('error')
+        copy.append(name, sub)
+        const assign = document.createElement('div')
+        assign.className = 'assign'
+        for (const slot of ['a', 'b']) {
+          const button = document.createElement('button')
+          button.type = 'button'
+          button.dataset.assign = slot
+          button.dataset.id = item.id
+          button.textContent = slot.toUpperCase()
+          button.disabled = Boolean(item.error)
+          button.setAttribute('aria-label', `Set ${item.path} as ${slot.toUpperCase()}`)
+          button.addEventListener('click', () => choose(slot, item.id))
+          assign.append(button)
+        }
+        row.append(preview, copy, assign)
+        row.addEventListener('dragstart', (event) => {
+          event.dataTransfer.setData('application/x-compare-id', item.id)
+          event.dataTransfer.setData('text/plain', item.id)
+          event.dataTransfer.effectAllowed = 'copy'
+        })
+        thumbs.append(row)
+      }
+      paintAssign()
+    }
+
+    const invalidateDiff = () => {
+      diffToken += 1
+      diffCount = null
+      diffCanvas.width = 0
+      diffCanvas.height = 0
+      pixelCache.clear()
+    }
+
+    const choose = (slot, id) => {
+      if ((slot === 'a' ? aId : bId) === id) return
+      if (slot === 'a') aId = id
+      else bId = id
+      invalidateDiff()
+      paintAssign()
+      renderStage()
+    }
+
+    const addEntries = async (entries, assignSlot) => {
+      const images = entries.filter((entry) => isImage(entry.file))
+      if (!images.length) {
+        if (entries.length) status.textContent = 'No images in that drop.'
+        return
+      }
+      const created = []
+      let assignId = null
+      for (const [index, entry] of images.entries()) {
+        let item = existing(entry.file, entry.path)
+        if (!item) {
+          item = {
+            id: String(nextId++),
+            file: entry.file,
+            path: entry.path,
+            url: URL.createObjectURL(entry.file),
+            img: null,
+            width: 0,
+            height: 0,
+            error: '',
+          }
+          items.set(item.id, item)
+          created.push(item)
+        }
+        if (index === 0 && assignSlot) assignId = item.id
+      }
+      if (assignId) {
+        if (assignSlot === 'a') aId = assignId
+        else bId = assignId
+        invalidateDiff()
+      }
+      renderLibrary()
+      renderStage()
+      await Promise.all(created.map(async (item) => {
+        try {
+          item.img = await loadImage(item.url)
+          item.width = item.img.naturalWidth
+          item.height = item.img.naturalHeight
+        } catch {
+          item.error = 'Could not decode'
+        }
+        updateThumb(item)
+        renderStage()
+      }))
+    }
+
+    const pair = () => {
+      const a = items.get(aId)
+      const b = items.get(bId)
+      if (!a?.img || !b?.img) return null
+      return { a, b }
+    }
+
+    const paintFlicker = () => {
+      const holding = pointerHold || keyHold
+      const showingB = mode === 'flicker' && (holding || (auto && phaseB))
+      frame.classList.toggle('show-b', showingB)
+      holdBtn.setAttribute('aria-pressed', String(holding))
+      const showTags = !frame.hidden && mode !== 'diff'
+      if (!showTags) {
+        tagA.hidden = true
+        tagB.hidden = true
+        return
+      }
+      if (mode === 'flicker') {
+        tagA.hidden = showingB
+        tagB.hidden = !showingB
+      } else {
+        tagA.hidden = false
+        tagB.hidden = false
+      }
+    }
+
+    const syncFlicker = () => {
+      clearInterval(flickerTimer)
+      const holding = pointerHold || keyHold
+      if (mode === 'flicker' && auto && !holding) {
+        flickerTimer = setInterval(() => {
+          phaseB = !phaseB
+          paintFlicker()
+        }, 250)
+      }
+      paintFlicker()
+    }
+
+    const paintChrome = () => {
+      for (const button of document.querySelectorAll('[data-mode]')) {
+        button.setAttribute('aria-pressed', String(button.dataset.mode === mode))
+      }
+      frame.dataset.mode = mode
+      const flicker = mode === 'flicker'
+      const diff = mode === 'diff'
+      holdBtn.hidden = !flicker
+      document.querySelector('#flicker-keys').hidden = !flicker
+      document.querySelector('#auto-label').hidden = !flicker
+      document.querySelector('#wipe-keys').hidden = mode !== 'wipe'
+      document.querySelector('#threshold-label').hidden = !diff
+      divider.tabIndex = mode === 'wipe' ? 0 : -1
+      syncFlicker()
+      placeDrawer()
+    }
+
+    const paintSlots = () => {
+      for (const slot of ['a', 'b']) {
+        const item = items.get(slot === 'a' ? aId : bId)
+        const name = document.querySelector(`#name-${slot}`)
+        const meta = document.querySelector(`#meta-${slot}`)
+        const box = document.querySelector(`#slot-${slot}`)
+        box.classList.toggle('filled', Boolean(item))
+        name.textContent = item ? item.path : `Drop an image for ${slot.toUpperCase()}`
+        name.title = item ? item.path : ''
+        meta.textContent = metaLine(item)
+      }
+    }
+
+    const paintStatus = () => {
+      const ready = pair()
+      if (!ready) {
+        status.textContent = items.size && (aId || bId) ? '' : ''
+        return
+      }
+      const { a, b } = ready
+      const parts = []
+      const mismatch = a.width !== b.width || a.height !== b.height
+      if (mismatch) parts.push('Different sizes, aligned at the top left')
+      if (mode === 'diff') {
+        const w = Math.min(a.width, b.width)
+        const h = Math.min(a.height, b.height)
+        if (mismatch) parts.push(`Overlap ${w}×${h}`)
+        parts.push(diffCount == null ? 'Comparing…' : `${diffCount.toLocaleString()} different pixels`)
+      }
+      parts.push('Wheel zooms, drag pans, double-click fits')
+      status.textContent = parts.join(' · ')
+    }
+
+    const fit = (animate) => {
+      const bounds = viewport.getBoundingClientRect()
+      const w = frame.offsetWidth
+      const h = frame.offsetHeight
+      if (!panzoom || !w || !h || bounds.width < 8 || bounds.height < 8) return
+      const pad = matchMedia('(max-width: 720px)').matches ? 16 : 32
+      const scale = Math.min((bounds.width - pad) / w, (bounds.height - pad) / h)
+      const motion = animate && !reduceMotion
+      const options = {
+        animate: motion,
+        force: true,
+        duration: 180,
+        easing: 'cubic-bezier(0.2, 0, 0, 1)',
+      }
+      panzoom.zoom(scale, options)
+      panzoom.pan((bounds.width - w) / (2 * scale), (bounds.height - h) / (2 * scale), options)
+    }
+
+    const renderStage = () => {
+      paintSlots()
+      const ready = pair()
+      empty.hidden = Boolean(ready)
+      empty.textContent = emptyMessage()
+      if (!ready) {
+        frame.hidden = true
+        paintChrome()
+        paintStatus()
+        return
+      }
+      const { a, b } = ready
+      const width = Math.max(a.width, b.width)
+      const height = Math.max(a.height, b.height)
+      if (imgA.dataset.url !== a.url) {
+        imgA.src = a.url
+        imgA.dataset.url = a.url
+      }
+      if (imgB.dataset.url !== b.url) {
+        imgB.src = b.url
+        imgB.dataset.url = b.url
+      }
+      imgA.style.width = `${a.width}px`
+      imgA.style.height = `${a.height}px`
+      imgB.style.width = `${b.width}px`
+      imgB.style.height = `${b.height}px`
+      const sizeKey = `${width}x${height}`
+      const resized = frame.style.width !== `${width}px` || frame.style.height !== `${height}px`
+      frame.style.width = `${width}px`
+      frame.style.height = `${height}px`
+      frame.hidden = false
+      paintChrome()
+      frame.style.setProperty('--wipe', `${wipe * 100}%`)
+      divider.setAttribute('aria-valuenow', String(Math.round(wipe * 100)))
+      if (resized || fittedKey !== sizeKey) {
+        fittedKey = sizeKey
+        frame.style.visibility = 'hidden'
+        requestAnimationFrame(() => fit(false))
+      }
+      paintStatus()
+      scheduleDiff()
+    }
+
+    const pixelsOf = (item, w, h) => {
+      const key = `${item.id}:${w}x${h}`
+      const cached = pixelCache.get(key)
+      if (cached) return cached
+      const canvas = document.createElement('canvas')
+      canvas.width = w
+      canvas.height = h
+      const context = canvas.getContext('2d', { willReadFrequently: true })
+      context.drawImage(item.img, 0, 0)
+      const data = context.getImageData(0, 0, w, h).data
+      pixelCache.set(key, data)
+      return data
+    }
+
+    const scheduleDiff = () => {
+      clearTimeout(diffTimer)
+      if (mode !== 'diff' || !pair()) return
+      diffTimer = setTimeout(() => { void runDiff() }, 60)
+    }
+
+    const runDiff = async () => {
+      const ready = pair()
+      if (!ready || mode !== 'diff') return
+      const token = ++diffToken
+      if (diffCount == null) paintStatus()
+      await new Promise((resolve) => setTimeout(resolve, 16))
+      if (token !== diffToken || mode !== 'diff') return
+      const { a, b } = ready
+      const w = Math.min(a.width, b.width)
+      const h = Math.min(a.height, b.height)
+      try {
+        const output = new Uint8ClampedArray(w * h * 4)
+        const count = pixelmatch(pixelsOf(a, w, h), pixelsOf(b, w, h), output, w, h, { threshold })
+        if (token !== diffToken) return
+        diffCanvas.width = w
+        diffCanvas.height = h
+        diffCanvas.style.width = `${w}px`
+        diffCanvas.style.height = `${h}px`
+        diffCanvas.getContext('2d').putImageData(new ImageData(output, w, h), 0, 0)
+        diffCount = count
+      } catch (error) {
+        console.error(error)
+        if (token !== diffToken) return
+        diffCount = null
+        status.textContent = 'Could not compare these images.'
+        return
+      }
+      paintStatus()
+    }
+
+    const setWipe = (value) => {
+      wipe = clamp(value, 0, 1)
+      frame.style.setProperty('--wipe', `${wipe * 100}%`)
+      divider.setAttribute('aria-valuenow', String(Math.round(wipe * 100)))
+    }
+
+    const setMode = (next) => {
+      if (next === mode) return
+      mode = next
+      if (mode !== 'diff') diffToken++
+      renderStage()
+    }
+
+    document.querySelector('#pick').addEventListener('click', () => fileInput.click())
+    fileInput.addEventListener('change', () => {
+      void addEntries(filesFromList(fileInput.files))
+      fileInput.value = ''
+    })
+
+    for (const button of document.querySelectorAll('[data-mode]')) {
+      button.addEventListener('click', () => setMode(button.dataset.mode))
+    }
+
+    let dragDepth = 0
+    window.addEventListener('dragover', (event) => {
+      event.preventDefault()
+      event.dataTransfer.dropEffect = 'copy'
+    })
+    window.addEventListener('dragenter', () => {
+      dragDepth += 1
+      document.body.classList.add('drag')
+    })
+    window.addEventListener('dragleave', () => {
+      dragDepth -= 1
+      if (dragDepth <= 0) {
+        dragDepth = 0
+        document.body.classList.remove('drag')
+      }
+    })
+    window.addEventListener('drop', (event) => {
+      event.preventDefault()
+      dragDepth = 0
+      document.body.classList.remove('drag')
+      const droppedOn = event.target instanceof Element ? event.target : event.target?.parentElement
+      if (droppedOn?.closest('[data-slot]')) return
+      void filesFromDrop(event.dataTransfer).then((entries) => addEntries(entries))
+    })
+
+    for (const slot of document.querySelectorAll('[data-slot]')) {
+      slot.addEventListener('dragover', (event) => {
+        event.preventDefault()
+        event.stopPropagation()
+        slot.classList.add('over')
+      })
+      slot.addEventListener('dragleave', () => slot.classList.remove('over'))
+      slot.addEventListener('drop', (event) => {
+        event.preventDefault()
+        event.stopPropagation()
+        slot.classList.remove('over')
+        dragDepth = 0
+        document.body.classList.remove('drag')
+        const id = event.dataTransfer.getData('application/x-compare-id')
+        if (id && items.has(id)) {
+          choose(slot.dataset.slot, id)
+          return
+        }
+        void filesFromDrop(event.dataTransfer).then((entries) => addEntries(entries, slot.dataset.slot))
+      })
+    }
+
+    divider.addEventListener('pointerdown', (event) => {
+      if (mode !== 'wipe' || event.button !== 0) return
+      event.preventDefault()
+      divider.setPointerCapture(event.pointerId)
+      const bounds = frame.getBoundingClientRect()
+      if (bounds.width) setWipe((event.clientX - bounds.left) / bounds.width)
+    })
+    divider.addEventListener('pointermove', (event) => {
+      if (!divider.hasPointerCapture(event.pointerId)) return
+      const bounds = frame.getBoundingClientRect()
+      if (bounds.width) setWipe((event.clientX - bounds.left) / bounds.width)
+    })
+    divider.addEventListener('keydown', (event) => {
+      if (mode !== 'wipe') return
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault()
+        setWipe(wipe - 0.02)
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault()
+        setWipe(wipe + 0.02)
+      }
+    })
+
+    window.addEventListener('keydown', (event) => {
+      const typing = event.target instanceof Element && event.target.closest('input, textarea, select')
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        if (mode !== 'wipe' || typing || event.target === divider) return
+        event.preventDefault()
+        setWipe(wipe + (event.key === 'ArrowRight' ? 0.02 : -0.02))
+      }
+      if (event.key === ' ' && mode === 'flicker' && !typing) {
+        event.preventDefault()
+        if (event.repeat || keyHold) return
+        keyHold = true
+        syncFlicker()
+      }
+    })
+    window.addEventListener('keyup', (event) => {
+      if (event.key !== ' ') return
+      if (!keyHold) return
+      keyHold = false
+      syncFlicker()
+    })
+    window.addEventListener('blur', () => {
+      if (!keyHold && !pointerHold) return
+      keyHold = false
+      pointerHold = false
+      syncFlicker()
+    })
+
+    holdBtn.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0) return
+      event.preventDefault()
+      holdBtn.setPointerCapture(event.pointerId)
+      pointerHold = true
+      syncFlicker()
+    })
+    const releaseHold = () => {
+      if (!pointerHold) return
+      pointerHold = false
+      syncFlicker()
+    }
+    holdBtn.addEventListener('pointerup', releaseHold)
+    holdBtn.addEventListener('pointercancel', releaseHold)
+
+    autoInput.addEventListener('change', () => {
+      auto = autoInput.checked
+      phaseB = false
+      syncFlicker()
+    })
+
+    thresholdInput.addEventListener('input', () => {
+      threshold = Number(thresholdInput.value)
+      thresholdValue.textContent = threshold.toFixed(2)
+      scheduleDiff()
+    })
+
+    viewport.addEventListener('dblclick', (event) => {
+      if (event.target.closest('.divider')) return
+      fit(true)
+    })
+
+    const library = document.querySelector('#library')
+    const libraryToggle = document.querySelector('#library-toggle')
+    const narrowQuery = matchMedia('(max-width: 720px)')
+
+    const libraryClosed = () => document.documentElement.classList.contains('library-closed')
+
+    const rememberLibrary = (closed) => {
+      try { sessionStorage.setItem('compare-library', closed ? 'closed' : 'open') } catch { /* private mode */ }
+    }
+
+    const placeDrawer = () => {
+      document.querySelector('.app').style.setProperty('--toolbar', `${document.querySelector('.toolbar').offsetHeight}px`)
+    }
+
+    const setLibrary = (closed, persist) => {
+      document.documentElement.classList.toggle('library-closed', closed)
+      library.inert = closed
+      libraryToggle.setAttribute('aria-expanded', String(!closed))
+      libraryToggle.setAttribute('aria-label', closed ? 'Show images' : 'Hide images')
+      if (!pair()) empty.textContent = emptyMessage()
+      if (persist) rememberLibrary(closed)
+      if (reduceMotion) requestAnimationFrame(() => fit(false))
+    }
+
+    setLibrary(libraryClosed(), false)
+    placeDrawer()
+    libraryToggle.addEventListener('click', () => setLibrary(!libraryClosed(), true))
+    document.querySelector('#library-scrim').addEventListener('click', () => setLibrary(true, true))
+    library.addEventListener('transitionend', (event) => {
+      if (event.target !== library) return
+      if (event.propertyName !== 'width' && event.propertyName !== 'transform') return
+      fit(false)
+    })
+    narrowQuery.addEventListener('change', () => {
+      let stored = null
+      try { stored = sessionStorage.getItem('compare-library') } catch { /* private mode */ }
+      placeDrawer()
+      if (stored) return
+      setLibrary(narrowQuery.matches, false)
+    })
+    addEventListener('resize', placeDrawer)
+
+    try {
+      const [panzoomMod, pixelMod] = await Promise.all([
+        import('@panzoom/panzoom'),
+        import('pixelmatch'),
+      ])
+      const Panzoom = panzoomMod.default
+      pixelmatch = pixelMod.default
+      panzoom = Panzoom(frame, {
+        canvas: true,
+        cursor: 'grab',
+        minScale: 0.02,
+        maxScale: 32,
+        step: 0.12,
+        excludeClass: 'panzoom-exclude',
+      })
+      viewport.addEventListener('wheel', (event) => panzoom.zoomWithWheel(event), { passive: false })
+      frame.addEventListener('panzoomchange', () => {
+        frame.style.visibility = frame.hidden ? 'hidden' : 'visible'
+        frame.style.imageRendering = panzoom.getScale() > 1 ? 'pixelated' : 'auto'
+      })
+      renderStage()
+    } catch (error) {
+      console.error(error)
+      empty.hidden = false
+      empty.textContent = 'Could not load comparison libraries. Check the network and reload.'
+    }
+  </script>
+</body>
+</html>
