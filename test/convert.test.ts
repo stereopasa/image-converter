@@ -1,0 +1,147 @@
+import assert from "node:assert/strict";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { describe, it } from "node:test";
+import { convertPaths, summaryLine } from "../src/convert.ts";
+import { createExternalEncoder } from "../src/engines/external-engine.ts";
+import { createSharpEncoder } from "../src/engines/sharp-engine.ts";
+import { tempDir, writeJpeg, writePng } from "./helpers.ts";
+
+const encoder = createSharpEncoder();
+
+describe("convert", () => {
+  it("encodes jpeg into png, webp, avif, and an .opt jpeg", async () => {
+    const dir = await tempDir("imgconv-encode-");
+    const input = path.join(dir, "photo.jpg");
+    await writeJpeg(input, 48, 48);
+
+    for (const format of ["png", "webp", "avif", "jpeg"] as const) {
+      const results = await convertPaths({
+        inputs: [input],
+        format,
+        preset: "balanced",
+        encoder,
+        overwrite: false,
+        keepMetadata: false,
+      });
+      assert.equal(results.length, 1);
+      const result = results[0];
+      assert.ok(result);
+      assert.equal(result.status, "converted");
+      assert.ok(result.outputPath);
+      const bytes = await readFile(result.outputPath);
+      assert.ok(bytes.length > 8);
+      assert.equal(isFormat(bytes, format), true, format);
+    }
+
+    const second = await convertPaths({
+      inputs: [input],
+      format: "webp",
+      preset: "balanced",
+      encoder,
+      overwrite: false,
+      keepMetadata: false,
+    });
+    assert.equal(second[0]?.status, "skipped");
+    assert.match(summaryLine(second), /Converted 0 files, skipped 1/);
+  });
+
+  it("names a png-to-png result with .opt and can replace it", async () => {
+    const dir = await tempDir("imgconv-opt-");
+    const input = path.join(dir, "icon.png");
+    await writePng(input);
+    const first = await convertPaths({
+      inputs: [input],
+      format: "png",
+      preset: "best",
+      encoder,
+      overwrite: false,
+      keepMetadata: false,
+    });
+    assert.equal(first[0]?.outputPath, path.join(dir, "icon.opt.png"));
+    const replaced = await convertPaths({
+      inputs: [input],
+      format: "png",
+      preset: "smaller",
+      encoder,
+      overwrite: true,
+      keepMetadata: false,
+    });
+    assert.equal(replaced[0]?.status, "converted");
+  });
+
+  it("runs an external command from a config file", async () => {
+    const dir = await tempDir("imgconv-external-");
+    const input = path.join(dir, "photo.jpg");
+    await writeJpeg(input);
+    const script = path.join(dir, "copy.mjs");
+    await writeFile(
+      script,
+      `import { copyFileSync, writeFileSync } from "node:fs";
+writeFileSync(process.argv[4] + ".quality", process.argv[2]);
+copyFileSync(process.argv[3], process.argv[4]);
+`,
+    );
+    const config = path.join(dir, "engines.json");
+    await writeFile(
+      config,
+      JSON.stringify({
+        webp: {
+          command: process.execPath,
+          args: [script, "{quality}", "{input}", "{output}"],
+          values: { balanced: { quality: "78" } },
+        },
+      }),
+    );
+    const external = await createExternalEncoder(config);
+    const results = await convertPaths({
+      inputs: [input],
+      format: "webp",
+      preset: "balanced",
+      encoder: external,
+      overwrite: false,
+      keepMetadata: false,
+    });
+    assert.equal(results[0]?.status, "converted");
+    const qualityFile = (await readdir(dir)).find((name) => name.endsWith(".quality"));
+    assert.ok(qualityFile);
+    assert.equal(await readFile(path.join(dir, qualityFile), "utf8"), "78");
+    await assert.rejects(() =>
+      convertPaths({
+        inputs: [input],
+        format: "avif",
+        preset: "balanced",
+        encoder: external,
+        overwrite: false,
+        keepMetadata: false,
+      }),
+    );
+  });
+
+  it("fails the second file when two inputs share an output name", async () => {
+    const dir = await tempDir("imgconv-clash-");
+    await mkdir(path.join(dir, "a"));
+    await mkdir(path.join(dir, "b"));
+    await writeJpeg(path.join(dir, "a", "photo.jpg"));
+    await writeJpeg(path.join(dir, "b", "photo.jpg"));
+    const results = await convertPaths({
+      inputs: [dir],
+      format: "avif",
+      preset: "smaller",
+      encoder,
+      overwrite: false,
+      keepMetadata: false,
+      outDir: path.join(dir, "out"),
+    });
+    const statuses = results.map((result) => result.status).sort();
+    assert.deepEqual(statuses, ["converted", "failed"]);
+  });
+});
+
+function isFormat(bytes: Buffer, format: "png" | "jpeg" | "webp" | "avif"): boolean {
+  if (format === "jpeg") return bytes[0] === 0xff && bytes[1] === 0xd8;
+  if (format === "png") return bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  if (format === "webp") return bytes.subarray(0, 4).toString("ascii") === "RIFF" && bytes.subarray(8, 12).toString("ascii") === "WEBP";
+  const head = bytes.subarray(0, 32).toString("ascii");
+  return head.includes("ftypavif") || head.includes("ftypavis") || head.includes("ftypmif1");
+}

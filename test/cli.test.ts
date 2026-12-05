@@ -1,0 +1,39 @@
+import assert from "node:assert/strict";
+import path from "node:path";
+import { describe, it } from "node:test";
+import { readEnginesFile } from "../src/engines/external-engine.ts";
+import { root, run, tempDir, writeJpeg } from "./helpers.ts";
+
+describe("cli", () => {
+  it("converts a directory and prints a summary", async () => {
+    const dir = await tempDir("imgconv-cli-");
+    await writeJpeg(path.join(dir, "photo.jpg"));
+    const result = await run(process.execPath, [path.join(root, "src/cli.ts"), "convert", "--to", "webp", dir]);
+    assert.equal(result.code, 0, result.stderr);
+    assert.match(result.stdout, /photo\.webp/);
+    assert.match(result.stdout, /Converted 1 file/);
+  });
+
+  it("rejects an unknown format", async () => {
+    const result = await run(process.execPath, [path.join(root, "src/cli.ts"), "convert", "--to", "gif", "photo.jpg"]);
+    assert.equal(result.code, 2);
+    assert.match(result.stderr, /Unknown format/);
+  });
+
+  it("prints help and version", async () => {
+    const help = await run(process.execPath, [path.join(root, "src/cli.ts"), "--help"]);
+    assert.equal(help.code, 0);
+    assert.match(help.stdout, /imgconv convert/);
+    const version = await run(process.execPath, [path.join(root, "src/cli.ts"), "--version"]);
+    assert.equal(version.stdout.trim(), "0.1.0");
+  });
+
+  it("reads the example engines file", async () => {
+    const engines = await readEnginesFile(path.join(root, "engines.example.json"));
+    assert.equal(engines.jpeg?.command, "cjpeg");
+    assert.equal(engines.png?.command, "oxipng");
+    assert.equal(engines.webp?.command, "cwebp");
+    assert.equal(engines.avif?.command, "avifenc");
+    assert.equal(engines.avif?.values?.balanced?.quality, "60");
+  });
+});

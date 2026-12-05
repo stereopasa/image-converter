@@ -1,0 +1,33 @@
+{
+  "jpeg": {
+    "command": "cjpeg",
+    "args": ["-quality", "{quality}", "-optimize", "-progressive", "-outfile", "{output}", "{input}"],
+    "values": {
+      "smaller": { "quality": "70" },
+      "balanced": { "quality": "80" },
+      "best": { "quality": "88" }
+    }
+  },
+  "png": {
+    "command": "oxipng",
+    "args": ["-o", "4", "--strip", "safe", "--out", "{output}", "{input}"]
+  },
+  "webp": {
+    "command": "cwebp",
+    "args": ["-q", "{quality}", "-m", "6", "-metadata", "icc", "-sharp_yuv", "{input}", "-o", "{output}"],
+    "values": {
+      "smaller": { "quality": "68" },
+      "balanced": { "quality": "78" },
+      "best": { "quality": "86" }
+    }
+  },
+  "avif": {
+    "command": "avifenc",
+    "args": ["--jobs", "all", "-c", "aom", "-y", "420", "--ignore-exif", "-q", "{quality}", "-s", "{speed}", "{input}", "{output}"],
+    "values": {
+      "smaller": { "quality": "50", "speed": "8" },
+      "balanced": { "quality": "60", "speed": "6" },
+      "best": { "quality": "70", "speed": "4" }
+    }
+  }
+}
