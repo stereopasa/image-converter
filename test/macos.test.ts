@@ -5,14 +5,6 @@ import { describe, it } from "node:test";
 import { root, run, tempDir, writeJpeg } from "./helpers.ts";
 
 describe("macos quick action", () => {
-  it("ships a Finder Quick Action that calls the installed script", async () => {
-    const workflow = await readFile(path.join(root, "macos/convert-images.workflow/Contents/document.wflow"), "utf8");
-    assert.match(workflow, /convert-images\.sh/);
-    assert.match(workflow, /com\.apple\.Automator\.workflowType\.QuickAction/);
-    assert.match(workflow, /com\.apple\.finder/);
-    assert.match(workflow, /<integer>1<\/integer>/);
-  });
-
   it("converts a selection when the format is provided", async () => {
     const dir = await tempDir("imgconv-mac-");
     const input = path.join(dir, "photo.jpg");
@@ -38,7 +30,7 @@ describe("macos quick action", () => {
       },
     });
     assert.equal(result.code, 0, result.stderr);
-    assert.match(result.stdout, /v24/);
+    assert.match(result.stdout, new RegExp(`Using v${process.versions.node}`));
     const help = await run(path.join(home, ".local/bin/imgconv"), ["--version"], { env: { HOME: home } });
     assert.equal(help.stdout.trim(), "0.1.0");
     const script = await readFile(path.join(home, ".local/share/imgconv/convert-images.sh"), "utf8");

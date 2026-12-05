@@ -1,5 +1,5 @@
 #!/bin/bash
-# Install the imgconv wrapper and, on macOS, the Finder Quick Action.
+# Install the imgconv wrapper and the script a Finder Quick Action runs.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -25,12 +25,11 @@ exec "$NODE" "$ROOT/src/cli.ts" "\$@"
 EOF
 chmod +x "$HOME/.local/bin/imgconv"
 
+# Drop the Quick Action this installer used to copy. It never registered with Finder.
 if [[ "$(uname)" == "Darwin" ]]; then
-  mkdir -p "$HOME/Library/Services"
   rm -rf "$HOME/Library/Services/Convert Images.workflow"
-  cp -R "$ROOT/macos/convert-images.workflow" "$HOME/Library/Services/Convert Images.workflow"
-  echo "Quick Action installed. In Finder, right-click a selection, then Quick Actions, Convert Images."
-else
-  echo "Installed $HOME/.local/bin/imgconv. The Finder Quick Action is only copied on macOS."
 fi
+
+echo "Installed $HOME/.local/bin/imgconv."
+echo "On macOS, add a Finder Quick Action in Automator. See the README."
 echo "Using $("$NODE" -v) at $NODE."

@@ -38,15 +38,24 @@ On macOS, with Node 24 on your `PATH`:
 bash macos/install.sh
 ```
 
-The installer writes `~/.local/bin/imgconv` with the Node path it found, copies the Quick Action to `~/Library/Services/Convert Images.workflow`, and copies `macos/convert-images.sh` to `~/.local/share/imgconv/`. Quick Actions do not see Homebrew or nvm, so the wrapper uses the absolute Node path from install time. Run the installer again after moving the repo or upgrading Node.
+The installer writes `~/.local/bin/imgconv` with the Node path it found, and copies `macos/convert-images.sh` to `~/.local/share/imgconv/`. Quick Actions do not see Homebrew or nvm, so the wrapper uses the absolute Node path from install time. Run the installer again after moving the repo or upgrading Node.
 
-In Finder, select images and/or folders, then right-click, Quick Actions, **Convert Images**. Pick AVIF, WebP, JPEG, or PNG. The preset comes from config, or `balanced`. A notification shows the summary.
+Add the Quick Action once in Automator:
 
-To recreate the Quick Action by hand: Automator, New, Quick Action, receive files or folders in Finder, add Run Shell Script, pass input as arguments, and use:
+1. Choose **New Document**, then **Quick Action**.
+2. Set **Workflow receives current** to **files or folders** in **Finder**.
+3. Add **Run Shell Script**. Set **Pass input** to **as arguments**.
+4. Set the script to:
 
 ```bash
 "$HOME/.local/share/imgconv/convert-images.sh" "$@"
 ```
+
+5. Save. Automator stores it in `~/Library/Services`, and that save is what registers it with Finder.
+
+In Finder, select images and/or folders, then right-click, **Quick Actions**, and choose the name you saved. Pick AVIF, WebP, JPEG, or PNG. The preset comes from config, or `balanced`. A notification shows the summary.
+
+**Pass input** has to stay **as arguments**. **to stdin** leaves the script with no paths, so it reports that no files were selected. The **Run** button inside Automator has no Finder selection and fails the same way. macOS's built-in **Convert Image** action is separate and only offers JPEG, PNG, and HEIF.
 
 ## Engines
 
