@@ -1,9 +1,25 @@
 import { spawn } from "node:child_process";
+import { constants } from "node:fs";
+import { access } from "node:fs/promises";
+import path from "node:path";
 
 export interface CommandResult {
   code: number | null;
   stdout: string;
   stderr: string;
+}
+
+export async function commandExists(command: string, searchPath = process.env.PATH ?? ""): Promise<boolean> {
+  for (const directory of searchPath.split(path.delimiter)) {
+    if (!directory) continue;
+    try {
+      await access(path.join(directory, command), constants.X_OK);
+      return true;
+    } catch {
+      // Try the next PATH entry.
+    }
+  }
+  return false;
 }
 
 export function captureCommand(command: string, args: readonly string[]): Promise<CommandResult> {

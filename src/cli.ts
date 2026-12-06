@@ -32,7 +32,7 @@ Options
 
 The original file is never overwritten. A same-format result is named photo.opt.jpg.
 sharp keeps ICC profiles and drops other metadata unless --keep-metadata is set.
-squoosh cannot keep metadata or apply EXIF orientation, so --keep-metadata fails the file.
+squoosh applies EXIF orientation and cannot keep metadata, so --keep-metadata fails the file.
 imagemagick strips metadata unless --keep-metadata is set.
 
 Config

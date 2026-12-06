@@ -1,18 +1,15 @@
-import { constants } from "node:fs";
-import { access, copyFile, mkdtemp, rename, rm } from "node:fs/promises";
+import { copyFile, mkdtemp, rename, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { findMagick, parseImageMagickFormats } from "../src/engines/imagemagick-engine.ts";
 import { createSharpEncoder } from "../src/engines/sharp-engine.ts";
 import { createSquooshEncoder, describeSquooshPreset } from "../src/engines/squoosh-engine.ts";
 import { presets, type Format, type Preset } from "../src/formats.ts";
+import { avifQuality, jpegQuality, squooshAvifSpeed, webpQuality } from "../src/preset-numbers.ts";
 import { describeSharpPreset } from "../src/presets.ts";
-import { captureCommand, runCommand } from "../src/run-command.ts";
+import { captureCommand, commandExists, runCommand } from "../src/run-command.ts";
 
 const sharpEncoder = createSharpEncoder();
-const jpegQuality = { smaller: 70, balanced: 80, best: 88 } satisfies Record<Preset, number>;
-const webpQuality = { smaller: 68, balanced: 78, best: 86 } satisfies Record<Preset, number>;
-const avifQuality = { smaller: 50, balanced: 60, best: 70 } satisfies Record<Preset, number>;
-const avifSpeed = { smaller: 8, balanced: 6, best: 4 } satisfies Record<Preset, number>;
 
 export interface BenchJob {
   converter: string;
@@ -21,19 +18,6 @@ export interface BenchJob {
   settings: string;
   accepts(extension: string): boolean;
   encode(input: string, output: string): Promise<void>;
-}
-
-export async function commandExists(command: string): Promise<boolean> {
-  for (const directory of (process.env.PATH ?? "").split(path.delimiter)) {
-    if (!directory) continue;
-    try {
-      await access(path.join(directory, command), constants.X_OK);
-      return true;
-    } catch {
-      // Try the next PATH entry.
-    }
-  }
-  return false;
 }
 
 export async function toolVersion(command: string, args: readonly string[]): Promise<string | undefined> {
@@ -69,7 +53,7 @@ export async function buildJobs(): Promise<BenchJob[]> {
   if (await commandExists("avifenc")) {
     for (const preset of presets) {
       const quality = avifQuality[preset];
-      const speed = avifSpeed[preset];
+      const speed = squooshAvifSpeed[preset];
       jobs.push({
         converter: "avifenc",
         format: "avif",
@@ -150,9 +134,10 @@ export async function buildJobs(): Promise<BenchJob[]> {
     });
   }
 
-  const magick = (await commandExists("magick")) ? "magick" : (await commandExists("convert")) ? "convert" : undefined;
+  const magick = await findMagick();
   if (magick) {
-    const formats = await imageMagickFormats(magick);
+    const listed = await captureCommand(magick, ["-list", "format"]);
+    const formats = parseImageMagickFormats(`${listed.stdout}\n${listed.stderr}`);
     for (const format of ["avif", "webp", "jpeg", "png"] as const) {
       if (!formats.has(format)) continue;
       const usablePresets = format === "png" ? (["balanced"] as const) : presets;
@@ -239,22 +224,6 @@ async function encodeMagick(
   else if (quality !== undefined) args.push("-quality", String(quality));
   args.push(output);
   await runCommand(command, args);
-}
-
-async function imageMagickFormats(command: string): Promise<Set<Format>> {
-  const result = await captureCommand(command, ["-list", "format"]);
-  const names: Record<string, Format> = { AVIF: "avif", WEBP: "webp", JPEG: "jpeg", PNG: "png" };
-  const found = new Set<Format>();
-  for (const line of `${result.stdout}\n${result.stderr}`.split("\n")) {
-    const tokens = line.trim().split(/\s+/);
-    const formatName = tokens[0]?.replace("*", "");
-    if (!formatName) continue;
-    const format = names[formatName];
-    if (!format) continue;
-    const mode = tokens.find((token) => /^[r-][w-][+.-]$/.test(token));
-    if (mode?.includes("w")) found.add(format);
-  }
-  return found;
 }
 
 function qualityFor(format: Format, preset: Preset): number {

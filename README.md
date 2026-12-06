@@ -145,7 +145,7 @@ In Finder, select images and/or folders, then right-click, **Quick Actions**, an
 
 `sharp` is the default. It encodes all four formats through libvips.
 
-`--engine squoosh` encodes with the MozJPEG, WebP, AVIF, and OxiPNG builds from the [Squoosh](https://github.com/GoogleChromeLabs/squoosh) submodule (`vendor/squoosh`, commit recorded in `src/engines/squoosh-codecs/SQUOOSH_PIN`). imgconv decodes with sharp and calls those wasm encoders in-process. Squoosh does not keep metadata and does not apply EXIF orientation. `--keep-metadata` fails the file instead of dropping GPS quietly. `scripts/build-squoosh-codecs.sh` rebuilds the four codecs for Node after the pin moves.
+`--engine squoosh` encodes with the MozJPEG, WebP, AVIF, and OxiPNG builds from the [Squoosh](https://github.com/GoogleChromeLabs/squoosh) submodule (`vendor/squoosh`, commit recorded in `src/engines/squoosh-codecs/SQUOOSH_PIN`). imgconv decodes with sharp and calls those wasm encoders in-process. Squoosh bakes EXIF orientation into the pixels and does not keep metadata. `--keep-metadata` fails the file instead of dropping GPS quietly. `scripts/build-squoosh-codecs.sh` rebuilds the four codecs for Node after the pin moves.
 
 Preset starting points for squoosh:
 

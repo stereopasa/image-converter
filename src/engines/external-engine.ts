@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import type { EncodeRequest, ImageEncoder } from "../encoder.ts";
-import { formats, type Format, type Preset } from "../formats.ts";
+import { parseCanonicalFormat, type Format, type Preset } from "../formats.ts";
 import { runCommand } from "../run-command.ts";
 
 interface FormatCommand {
@@ -30,9 +30,9 @@ export async function readEnginesFile(filePath: string): Promise<EnginesFile> {
   }
   const record = parsed as Record<string, unknown>;
   const file: EnginesFile = {};
-  for (const format of formats) {
-    const value = record[format];
-    if (value === undefined) continue;
+  for (const [key, value] of Object.entries(record)) {
+    const format = parseCanonicalFormat(key);
+    if (!format) throw new Error(`Engines file ${filePath}: unknown format "${key}"`);
     file[format] = parseFormatCommand(format, value, filePath);
   }
   return file;
@@ -61,6 +61,11 @@ function parseFormatCommand(format: Format, value: unknown, filePath: string): F
     throw new Error(`Engines file ${filePath}: "${format}" must be an object`);
   }
   const record = value as Record<string, unknown>;
+  for (const key of Object.keys(record)) {
+    if (key !== "command" && key !== "args" && key !== "values") {
+      throw new Error(`Engines file ${filePath}: unknown field "${format}.${key}"`);
+    }
+  }
   if (typeof record.command !== "string" || record.command.length === 0) {
     throw new Error(`Engines file ${filePath}: "${format}.command" must be a string`);
   }
@@ -78,11 +83,12 @@ function parseValues(format: Format, value: unknown, filePath: string): Partial<
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new Error(`Engines file ${filePath}: "${format}.values" must be an object`);
   }
-  const presets = ["smaller", "balanced", "best"] as const;
   const parsed: Partial<Record<Preset, Record<string, string>>> = {};
-  for (const preset of presets) {
-    const entry = (value as Record<string, unknown>)[preset];
-    if (entry === undefined) continue;
+  for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+    if (key !== "smaller" && key !== "balanced" && key !== "best") {
+      throw new Error(`Engines file ${filePath}: unknown preset "${key}" in "${format}.values"`);
+    }
+    const preset = key;
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
       throw new Error(`Engines file ${filePath}: "${format}.values.${preset}" must be an object`);
     }

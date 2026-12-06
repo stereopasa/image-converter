@@ -17,6 +17,13 @@ export function parseFormat(value: string): Format | undefined {
   return undefined;
 }
 
+export function parseCanonicalFormat(value: string): Format | undefined {
+  for (const format of formats) {
+    if (format === value) return format;
+  }
+  return undefined;
+}
+
 export function parsePreset(value: string): Preset | undefined {
   const normalized = value.toLowerCase();
   if (normalized === "smaller" || normalized === "balanced" || normalized === "best") return normalized;

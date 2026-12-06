@@ -30,9 +30,26 @@ describe("cli", () => {
     assert.match(help.stdout, /sharp \(default\), squoosh, imagemagick, or external/);
     assert.match(help.stdout, /"preset", "engine", and "params"/);
     assert.match(help.stdout, /engines\.json is the command file for --engine external/);
+    assert.match(help.stdout, /squoosh applies EXIF orientation and cannot keep metadata/);
     assert.equal(formats[0], "webp");
     const version = await run(process.execPath, [path.join(root, "src/cli.ts"), "--version"]);
     assert.equal(version.stdout.trim(), "0.1.0");
+  });
+
+  it("rejects unknown engines file keys", async () => {
+    const dir = await tempDir("imgconv-engines-");
+    const file = path.join(dir, "engines.json");
+    await writeFile(file, JSON.stringify({ webpp: { command: "cwebp", args: [] } }));
+    await assert.rejects(() => readEnginesFile(file), /unknown format "webpp"/);
+    await writeFile(file, JSON.stringify({ jpg: { command: "cjpeg", args: [] } }));
+    await assert.rejects(() => readEnginesFile(file), /unknown format "jpg"/);
+    await writeFile(file, JSON.stringify({ webp: { command: "cwebp", args: [], note: "extra" } }));
+    await assert.rejects(() => readEnginesFile(file), /unknown field "webp\.note"/);
+    await writeFile(
+      file,
+      JSON.stringify({ webp: { command: "cwebp", args: [], values: { blanaced: { quality: "78" } } } }),
+    );
+    await assert.rejects(() => readEnginesFile(file), /unknown preset "blanaced"/);
   });
 
   it("reads the example engines file", async () => {
