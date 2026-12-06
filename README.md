@@ -100,6 +100,20 @@ An unknown field, a value of the wrong type, or an unknown engine name fails bef
 
 The example file starts from `cjpeg`, `oxipng`, `cwebp`, and `avifenc`. `cjpeg` reads PPM or BMP, not PNG or JPEG, so point `jpeg.command` at a build that accepts your files, or at another encoder. `oxipng` only reads PNG.
 
+## Desktop
+
+A small window for the same convert pipeline, on macOS and Windows. It stays narrow: drop images, pick format, preset, and engine, then convert. Params edits the shared `config.json` (preset, engine, and the numbers for the selected engine). Format, overwrite, metadata, and the output folder stay with the app. Click a finished row to open the comparison window (wipe, flicker, or pixel difference).
+
+```bash
+cd desktop
+pnpm install
+pnpm dev
+```
+
+`pnpm package:mac` writes a dmg and zip. `pnpm package:win` writes an NSIS installer and a portable exe. Run each one on that operating system. Sharp's native binary has to match the machine, and the packager copies the Squoosh codecs next to the app. Installers land in `desktop/release/`.
+
+The config file is still `~/.config/imgconv/config.json` on every platform, so the CLI and this window share preset, engine, and params. On Windows that directory is under your user profile, not `%APPDATA%`.
+
 ## Finder
 
 On macOS, with Node 24 on your `PATH`:

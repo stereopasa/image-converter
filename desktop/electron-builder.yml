@@ -1,0 +1,29 @@
+appId: com.imgconv.app
+productName: imgconv
+directories:
+  output: release
+files:
+  - out/**/*
+  - package.json
+extraResources:
+  - from: ../src/engines/squoosh-codecs
+    to: squoosh/squoosh-codecs
+  - from: ../src/engines/squoosh-pthread.cjs
+    to: squoosh/squoosh-pthread.cjs
+asarUnpack:
+  - "**/node_modules/sharp/**"
+  - "**/node_modules/@img/**"
+mac:
+  category: public.app-category.graphics-design
+  target:
+    - dmg
+    - zip
+win:
+  target:
+    - nsis
+    - portable
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  shortcutName: imgconv
+npmRebuild: true

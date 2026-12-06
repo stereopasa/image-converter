@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, it } from "node:test";
-import { readUserConfig } from "../src/user-config.ts";
+import { readUserConfig, writeUserConfig } from "../src/user-config.ts";
 import { root, tempDir } from "./helpers.ts";
 
 describe("user config", () => {
@@ -48,6 +48,24 @@ describe("user config", () => {
   it("rejects an unknown engine", async () => {
     const file = await writeConfig({ engine: "vips" });
     await assert.rejects(() => readUserConfig(file), /unknown engine "vips"/);
+  });
+
+  it("writes a config the reader accepts", async () => {
+    const dir = await tempDir("imgconv-config-write-");
+    const file = path.join(dir, "nested", "config.json");
+    await writeUserConfig(
+      {
+        engine: "squoosh",
+        preset: "smaller",
+        params: { squoosh: { avif: { smaller: { quality: 30, speed: 8 } } } },
+      },
+      file,
+    );
+    const config = await readUserConfig(file);
+    assert.equal(config.engine, "squoosh");
+    assert.equal(config.preset, "smaller");
+    assert.equal(config.params?.squoosh?.avif?.smaller?.quality, 30);
+    assert.equal(config.params?.squoosh?.avif?.smaller?.speed, 8);
   });
 });
 
