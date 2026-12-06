@@ -1,6 +1,6 @@
 import { mkdir, rename, rm, stat } from "node:fs/promises";
 import path from "node:path";
-import { discoverImages } from "./discover.ts";
+import { discoverPlacedImages } from "./discover.ts";
 import type { ImageEncoder } from "./encoder.ts";
 import { formatBytes } from "./format-bytes.ts";
 import type { Format, Preset } from "./formats.ts";
@@ -40,13 +40,19 @@ export async function convertPaths(options: ConvertOptions): Promise<FileResult[
   const outDir = options.outDir === undefined ? undefined : path.resolve(options.outDir);
   if (outDir) await mkdir(outDir, { recursive: true });
 
-  const images = await discoverImages(options.inputs);
+  const images = await discoverPlacedImages(options.inputs);
+  const prefixRoot = new Set(images.map((item) => pathKey(item.root))).size > 1;
   const claimed = new Set<string>();
   const jobs: Job[] = [];
   const early: FileResult[] = [];
 
-  for (const inputPath of images) {
-    const outputPath = outputPathFor(inputPath, options.format, outDir);
+  for (const { inputPath, root } of images) {
+    const outputPath = outputPathFor(
+      inputPath,
+      options.format,
+      outDir,
+      outDir === undefined ? undefined : { root, prefixRoot },
+    );
     const claim = pathKey(outputPath);
     if (claimed.has(claim)) {
       early.push(

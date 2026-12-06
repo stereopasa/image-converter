@@ -256,14 +256,71 @@ copyFileSync(process.argv[3], process.argv[4]);
     assert.ok(high > low, `high ${high} low ${low}`);
   });
 
-  it("fails the second file when two inputs share an output name", async () => {
-    const dir = await tempDir("imgconv-clash-");
-    await mkdir(path.join(dir, "a"));
-    await mkdir(path.join(dir, "b"));
-    await writeJpeg(path.join(dir, "a", "photo.jpg"));
-    await writeJpeg(path.join(dir, "b", "photo.jpg"));
+  it("keeps subfolders when writing into an output directory", async () => {
+    const dir = await tempDir("imgconv-mirror-");
+    const album = path.join(dir, "Album");
+    await mkdir(path.join(album, "2024"), { recursive: true });
+    await mkdir(path.join(album, "2025"));
+    await writeJpeg(path.join(album, "2024", "shot.jpg"));
+    await writeJpeg(path.join(album, "2025", "shot.jpg"));
+    const outDir = path.join(dir, "out");
     const results = await convertPaths({
-      inputs: [dir],
+      inputs: [album],
+      format: "avif",
+      preset: "smaller",
+      encoder,
+      overwrite: false,
+      keepMetadata: false,
+      outDir,
+    });
+    assert.deepEqual(
+      results.map((result) => result.outputPath),
+      [path.join(outDir, "2024", "shot.avif"), path.join(outDir, "2025", "shot.avif")],
+    );
+    assert.deepEqual(
+      results.map((result) => result.status),
+      ["converted", "converted"],
+    );
+  });
+
+  it("places several folders under their own names", async () => {
+    const dir = await tempDir("imgconv-roots-");
+    const vacation = path.join(dir, "Vacation");
+    const scans = path.join(dir, "Scans");
+    await mkdir(vacation);
+    await mkdir(scans);
+    await writeJpeg(path.join(vacation, "IMG_0001.jpg"));
+    await writeJpeg(path.join(scans, "IMG_0001.jpg"));
+    const outDir = path.join(dir, "out");
+    const results = await convertPaths({
+      inputs: [vacation, scans],
+      format: "avif",
+      preset: "smaller",
+      encoder,
+      overwrite: false,
+      keepMetadata: false,
+      outDir,
+    });
+    assert.deepEqual(
+      results.map((result) => result.outputPath),
+      [path.join(outDir, "Scans", "IMG_0001.avif"), path.join(outDir, "Vacation", "IMG_0001.avif")],
+    );
+    assert.deepEqual(
+      results.map((result) => result.status),
+      ["converted", "converted"],
+    );
+  });
+
+  it("fails the second file when two roots share a folder name", async () => {
+    const dir = await tempDir("imgconv-clash-");
+    const left = path.join(dir, "left", "photos");
+    const right = path.join(dir, "right", "photos");
+    await mkdir(left, { recursive: true });
+    await mkdir(right, { recursive: true });
+    await writeJpeg(path.join(left, "photo.jpg"));
+    await writeJpeg(path.join(right, "photo.jpg"));
+    const results = await convertPaths({
+      inputs: [left, right],
       format: "avif",
       preset: "smaller",
       encoder,

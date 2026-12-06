@@ -18,11 +18,11 @@ node src/cli.ts convert --to webp --preset smaller ./Album
 | `--to` | `webp`, `avif`, `jpeg` (or `jpg`), or `png` |
 | `--preset` | `smaller`, `balanced` (default), or `best` |
 | `--engine` | `sharp` (default), `squoosh`, `imagemagick`, or `external` |
-| `--out-dir` | Write into this directory instead of beside each source |
+| `--out-dir` | Write into this directory instead of beside each source. Subfolders are kept. Several folders land under their own names |
 | `--overwrite` | Replace an existing result |
 | `--keep-metadata` | Keep EXIF and other metadata, including GPS |
 
-`photo.jpg` converted to AVIF becomes `photo.avif`. A same-format result becomes `photo.opt.jpg`, so the source is never the destination. Existing results are skipped unless `--overwrite` is set. Folders are walked recursively. Hidden files are skipped unless you pass the hidden file itself. ICC profiles stay. Other metadata is dropped unless `--keep-metadata` is set.
+`photo.jpg` converted to AVIF becomes `photo.avif`. A same-format result becomes `photo.opt.jpg`, so the source is never the destination. With `--out-dir ./out`, `Album/2024/shot.jpg` becomes `out/2024/shot.webp`. Passing several folders places each one under its own name, such as `out/Vacation/` and `out/Scans/`. Existing results are skipped unless `--overwrite` is set. Folders are walked recursively. Hidden files are skipped unless you pass the hidden file itself. ICC profiles stay. Other metadata is dropped unless `--keep-metadata` is set.
 
 Defaults, preset numbers, and external commands are in [Configuration](#configuration).
 

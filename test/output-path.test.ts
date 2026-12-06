@@ -20,8 +20,40 @@ describe("output paths", () => {
     assert.equal(outputPathFor("/photos/shot.png", "png"), path.join("/photos", "shot.opt.png"));
   });
 
-  it("writes into an output directory", () => {
+  it("writes a single file into an output directory", () => {
     const result = outputPathFor("/photos/shot.png", "webp", "/out");
+    assert.equal(result, path.join("/out", "shot.webp"));
+  });
+
+  it("mirrors a folder inside the output directory", () => {
+    const result = outputPathFor("/Album/2024/shot.jpg", "webp", "/out", {
+      root: "/Album",
+      prefixRoot: false,
+    });
+    assert.equal(result, path.join("/out", "2024", "shot.webp"));
+  });
+
+  it("prefixes the root name when several roots are converted", () => {
+    const result = outputPathFor("/Vacation/IMG_0001.jpg", "webp", "/out", {
+      root: "/Vacation",
+      prefixRoot: true,
+    });
+    assert.equal(result, path.join("/out", "Vacation", "IMG_0001.webp"));
+  });
+
+  it("inserts .opt when the output folder is the source folder", () => {
+    const result = outputPathFor("/photos/shot.jpg", "jpeg", "/photos", {
+      root: "/photos",
+      prefixRoot: false,
+    });
+    assert.equal(result, path.join("/photos", "shot.opt.jpg"));
+  });
+
+  it("uses the file name when the relative path would leave the root", () => {
+    const result = outputPathFor("/other/shot.png", "webp", "/out", {
+      root: "/Album",
+      prefixRoot: false,
+    });
     assert.equal(result, path.join("/out", "shot.webp"));
   });
 });
