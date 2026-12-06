@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
-import { parseFormat, parsePreset, type Format, type Preset } from "./formats.ts";
+import { parseCanonicalFormat, parsePreset, type Format, type Preset } from "./formats.ts";
 
 export const engineIds = ["sharp", "squoosh", "imagemagick", "external"] as const;
 export type EngineId = (typeof engineIds)[number];
@@ -274,7 +274,7 @@ function parseEngineParams<T extends Partial<Record<Format, unknown>>>(
   const record = asRecord(value, `${filePath}: "${location}" must be an object`);
   const params: Partial<Record<Format, Partial<Record<Preset, object>>>> = {};
   for (const [key, item] of Object.entries(record)) {
-    const format = parseFormat(key);
+    const format = parseCanonicalFormat(key);
     if (!format) throw new Error(`${filePath}: unknown format "${key}" in "${location}"`);
     const formatFields = fields[format];
     params[format] = parsePresetBlock(item, formatFields, filePath, `${location}.${format}`);

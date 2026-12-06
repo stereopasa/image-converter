@@ -12,6 +12,10 @@ export function outputPathFor(inputPath: string, format: Format, outDir?: string
   return candidate;
 }
 
+export function pathKey(filePath: string): string {
+  return path.resolve(filePath).toLowerCase();
+}
+
 function samePath(left: string, right: string): boolean {
-  return path.resolve(left).toLocaleLowerCase() === path.resolve(right).toLocaleLowerCase();
+  return pathKey(left) === pathKey(right);
 }

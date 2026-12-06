@@ -5,14 +5,8 @@ import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import type { EncodeRequest, ImageEncoder } from "../encoder.ts";
 import type { Format, Preset } from "../formats.ts";
+import { jpegQuality, squooshAvifQuality, squooshAvifSpeed, webpQuality } from "../preset-numbers.ts";
 import type { SquooshParams } from "../user-config.ts";
-
-const jpegQuality = { smaller: 70, balanced: 80, best: 88 } satisfies Record<Preset, number>;
-const webpQuality = { smaller: 68, balanced: 78, best: 86 } satisfies Record<Preset, number>;
-// libavif quality is 0-100, 100 lossless. ((100 - quality) * 63 + 50) / 100
-// is the quantizer, so 37 / 48 / 62 sit on the old cqLevel presets 40 / 33 / 24.
-const avifQuality = { smaller: 37, balanced: 48, best: 62 } satisfies Record<Preset, number>;
-const avifSpeed = { smaller: 8, balanced: 6, best: 4 } satisfies Record<Preset, number>;
 
 const mozjpegDefaults = {
   baseline: false,
@@ -215,10 +209,20 @@ function squooshCodec(format: Format): string {
 
 function squooshOptions(format: Format, preset: Preset, params?: SquooshParams): Record<string, number> {
   const override = params?.[format]?.[preset] ?? {};
-  if (format === "jpeg") return { quality: jpegQuality[preset], ...override };
-  if (format === "webp") return { quality: webpQuality[preset], method: 6, ...override };
-  if (format === "png") return { level: 2, ...override };
-  return { quality: avifQuality[preset], speed: avifSpeed[preset], subsample: 1, ...override };
+  switch (format) {
+    case "jpeg":
+      return { quality: jpegQuality[preset], ...override };
+    case "webp":
+      return { quality: webpQuality[preset], method: 6, ...override };
+    case "png":
+      return { level: 2, ...override };
+    case "avif":
+      return { quality: squooshAvifQuality[preset], speed: squooshAvifSpeed[preset], subsample: 1, ...override };
+    default: {
+      const never: never = format;
+      return never;
+    }
+  }
 }
 
 function copyBytes(bytes: Uint8Array | null, format: Format): Uint8Array {
@@ -246,6 +250,7 @@ export function createSquooshEncoder(params?: SquooshParams): ImageEncoder {
         throw new Error("squoosh cannot keep metadata");
       }
       const { data, info } = await sharp(request.inputPath, { failOn: "none" })
+        .rotate()
         .ensureAlpha()
         .raw()
         .toBuffer({ resolveWithObject: true });
@@ -253,26 +258,39 @@ export function createSquooshEncoder(params?: SquooshParams): ImageEncoder {
       const rgba = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
       const knobs = squooshOptions(request.format, request.preset, params);
       let encoded: Uint8Array;
-      if (request.format === "jpeg") {
-        const quality = knobs.quality ?? jpegQuality[request.preset];
-        const module = await loadMozjpeg();
-        encoded = copyBytes(
-          module.encode(rgba, info.width, info.height, { ...mozjpegDefaults, ...knobs, quality, chroma_quality: quality }),
-          request.format,
-        );
-      } else if (request.format === "webp") {
-        const module = await loadWebp();
-        encoded = copyBytes(module.encode(rgba, info.width, info.height, { ...webpDefaults, ...knobs }), request.format);
-      } else if (request.format === "avif") {
-        const module = await loadAvif();
-        encoded = copyBytes(module.encode(rgba, info.width, info.height, { ...avifDefaults, ...knobs }), request.format);
-      } else {
-        const oxipng = await loadOxipng();
-        const pixels = new Uint8ClampedArray(rgba);
-        encoded = copyBytes(
-          oxipng.optimise(pixels, info.width, info.height, knobs.level ?? 2, false, false),
-          request.format,
-        );
+      switch (request.format) {
+        case "jpeg": {
+          const quality = knobs.quality ?? jpegQuality[request.preset];
+          const module = await loadMozjpeg();
+          encoded = copyBytes(
+            module.encode(rgba, info.width, info.height, { ...mozjpegDefaults, ...knobs, quality, chroma_quality: quality }),
+            request.format,
+          );
+          break;
+        }
+        case "webp": {
+          const module = await loadWebp();
+          encoded = copyBytes(module.encode(rgba, info.width, info.height, { ...webpDefaults, ...knobs }), request.format);
+          break;
+        }
+        case "avif": {
+          const module = await loadAvif();
+          encoded = copyBytes(module.encode(rgba, info.width, info.height, { ...avifDefaults, ...knobs }), request.format);
+          break;
+        }
+        case "png": {
+          const oxipng = await loadOxipng();
+          const pixels = new Uint8ClampedArray(rgba);
+          encoded = copyBytes(
+            oxipng.optimise(pixels, info.width, info.height, knobs.level ?? 2, false, false),
+            request.format,
+          );
+          break;
+        }
+        default: {
+          const never: never = request.format;
+          throw new Error(`Unsupported format ${never}`);
+        }
       }
       await writeFile(request.outputPath, encoded);
     },

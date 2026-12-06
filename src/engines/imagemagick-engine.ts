@@ -1,14 +1,8 @@
-import { constants } from "node:fs";
-import { access } from "node:fs/promises";
-import path from "node:path";
 import type { EncodeRequest, ImageEncoder } from "../encoder.ts";
 import type { Format, Preset } from "../formats.ts";
-import { captureCommand, runCommand } from "../run-command.ts";
+import { avifQuality, jpegQuality, webpQuality } from "../preset-numbers.ts";
+import { captureCommand, commandExists, runCommand } from "../run-command.ts";
 import type { ImageMagickParams } from "../user-config.ts";
-
-const jpegQuality = { smaller: 70, balanced: 80, best: 88 } satisfies Record<Preset, number>;
-const webpQuality = { smaller: 68, balanced: 78, best: 86 } satisfies Record<Preset, number>;
-const avifQuality = { smaller: 50, balanced: 60, best: 70 } satisfies Record<Preset, number>;
 
 export async function findMagick(searchPath = process.env.PATH ?? ""): Promise<string | undefined> {
   if (await commandExists("magick", searchPath)) return "magick";
@@ -68,9 +62,13 @@ async function imageMagickFormats(command: string): Promise<Set<Format>> {
     const detail = (result.stderr || result.stdout).trim();
     throw new Error(`${command} -list format exited with ${result.code}${detail ? `: ${detail}` : ""}`);
   }
+  return parseImageMagickFormats(`${result.stdout}\n${result.stderr}`);
+}
+
+export function parseImageMagickFormats(listing: string): Set<Format> {
   const names: Record<string, Format> = { AVIF: "avif", WEBP: "webp", JPEG: "jpeg", PNG: "png" };
   const found = new Set<Format>();
-  for (const line of `${result.stdout}\n${result.stderr}`.split("\n")) {
+  for (const line of listing.split("\n")) {
     const tokens = line.trim().split(/\s+/);
     const formatName = tokens[0]?.replace("*", "");
     if (!formatName) continue;
@@ -80,17 +78,4 @@ async function imageMagickFormats(command: string): Promise<Set<Format>> {
     if (mode?.includes("w")) found.add(format);
   }
   return found;
-}
-
-async function commandExists(command: string, searchPath: string): Promise<boolean> {
-  for (const directory of searchPath.split(path.delimiter)) {
-    if (!directory) continue;
-    try {
-      await access(path.join(directory, command), constants.X_OK);
-      return true;
-    } catch {
-      // Try the next PATH entry.
-    }
-  }
-  return false;
 }

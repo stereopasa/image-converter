@@ -45,6 +45,13 @@ describe("user config", () => {
     await assert.rejects(() => readUserConfig(file), /must be a number/);
   });
 
+  it("rejects a jpg format key", async () => {
+    const file = await writeConfig({
+      params: { sharp: { jpg: { balanced: { quality: 80 } } } },
+    });
+    await assert.rejects(() => readUserConfig(file), /unknown format "jpg"/);
+  });
+
   it("rejects an unknown engine", async () => {
     const file = await writeConfig({ engine: "vips" });
     await assert.rejects(() => readUserConfig(file), /unknown engine "vips"/);

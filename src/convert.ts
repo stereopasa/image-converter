@@ -5,7 +5,7 @@ import type { ImageEncoder } from "./encoder.ts";
 import { formatBytes } from "./format-bytes.ts";
 import type { Format, Preset } from "./formats.ts";
 import { mapLimit } from "./map-limit.ts";
-import { outputPathFor } from "./output-path.ts";
+import { outputPathFor, pathKey } from "./output-path.ts";
 
 export interface ConvertOptions {
   inputs: readonly string[];
@@ -46,7 +46,8 @@ export async function convertPaths(options: ConvertOptions): Promise<FileResult[
 
   for (const inputPath of images) {
     const outputPath = outputPathFor(inputPath, options.format, outDir);
-    if (claimed.has(outputPath)) {
+    const claim = pathKey(outputPath);
+    if (claimed.has(claim)) {
       early.push({
         inputPath,
         outputPath,
@@ -55,7 +56,7 @@ export async function convertPaths(options: ConvertOptions): Promise<FileResult[
       });
       continue;
     }
-    claimed.add(outputPath);
+    claimed.add(claim);
     jobs.push({ inputPath, outputPath });
   }
 

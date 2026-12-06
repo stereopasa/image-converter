@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, it } from "node:test";
+import sharp from "sharp";
 import { convertPaths, summaryLine } from "../src/convert.ts";
 import type { ImageEncoder } from "../src/encoder.ts";
 import { createExternalEncoder } from "../src/engines/external-engine.ts";
@@ -145,6 +146,29 @@ copyFileSync(process.argv[3], process.argv[4]);
     }
   });
 
+  it("bakes exif orientation into a squoosh encode", async () => {
+    const dir = await tempDir("imgconv-squoosh-orient-");
+    const input = path.join(dir, "wide.jpg");
+    await sharp({
+      create: { width: 32, height: 16, channels: 3, background: { r: 20, g: 120, b: 200 } },
+    })
+      .jpeg()
+      .withMetadata({ orientation: 6 })
+      .toFile(input);
+    const results = await convertPaths({
+      inputs: [input],
+      format: "png",
+      preset: "balanced",
+      encoder: createSquooshEncoder(),
+      overwrite: false,
+      keepMetadata: false,
+    });
+    assert.equal(results[0]?.status, "converted", results[0]?.message);
+    const meta = await sharp(results[0]?.outputPath).metadata();
+    assert.equal(meta.width, 16);
+    assert.equal(meta.height, 32);
+  });
+
   it("fails a squoosh encode that asks to keep metadata", async () => {
     const dir = await tempDir("imgconv-squoosh-meta-");
     const input = path.join(dir, "photo.jpg");
@@ -223,6 +247,25 @@ copyFileSync(process.argv[3], process.argv[4]);
     });
     const statuses = results.map((result) => result.status).sort();
     assert.deepEqual(statuses, ["converted", "failed"]);
+  });
+
+  it("fails the second file when output names differ only by case", async () => {
+    const dir = await tempDir("imgconv-case-");
+    await writeJpeg(path.join(dir, "Photo.jpg"));
+    await writePng(path.join(dir, "photo.png"));
+    const results = await convertPaths({
+      inputs: [dir],
+      format: "webp",
+      preset: "balanced",
+      encoder,
+      overwrite: false,
+      keepMetadata: false,
+      outDir: path.join(dir, "out"),
+    });
+    const statuses = results.map((result) => result.status).sort();
+    assert.deepEqual(statuses, ["converted", "failed"]);
+    const failed = results.find((result) => result.status === "failed");
+    assert.match(failed?.message ?? "", /Another input already writes this file/);
   });
 });
 

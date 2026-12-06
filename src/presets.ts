@@ -1,11 +1,7 @@
 import type { AvifOptions, JpegOptions, PngOptions, WebpOptions } from "sharp";
 import type { Format, Preset } from "./formats.ts";
+import { avifEffort, avifQuality, jpegQuality, webpQuality } from "./preset-numbers.ts";
 import type { SharpAvifParams, SharpJpegParams, SharpPngParams, SharpWebpParams } from "./user-config.ts";
-
-const jpegQuality = { smaller: 70, balanced: 80, best: 88 } satisfies Record<Preset, number>;
-const webpQuality = { smaller: 68, balanced: 78, best: 86 } satisfies Record<Preset, number>;
-const avifQuality = { smaller: 50, balanced: 60, best: 70 } satisfies Record<Preset, number>;
-const avifEffort = { smaller: 4, balanced: 6, best: 8 } satisfies Record<Preset, number>;
 
 export function jpegOptions(preset: Preset, overrides?: Partial<Record<Preset, SharpJpegParams>>): JpegOptions {
   return {

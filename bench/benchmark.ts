@@ -5,7 +5,8 @@ import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import { formatBytes } from "../src/format-bytes.ts";
 import { extensionFor } from "../src/formats.ts";
-import { buildJobs, commandExists, toolVersion, type BenchJob } from "./converters.ts";
+import { commandExists } from "../src/run-command.ts";
+import { buildJobs, toolVersion, type BenchJob } from "./converters.ts";
 import { ensureFixtures, fixturesDirectory, type Fixture } from "./download-fixtures.ts";
 
 interface Row {
