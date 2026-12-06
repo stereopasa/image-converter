@@ -43,6 +43,13 @@ function magickArgs(request: EncodeRequest, params: ImageMagickParams | undefine
   return args;
 }
 
+export function imageMagickPresetValues(format: Format, preset: Preset): Record<string, number> {
+  if (format === "png") return { compressionLevel: 9 };
+  if (format === "webp") return { quality: webpQuality[preset] };
+  if (format === "avif") return { quality: avifQuality[preset] };
+  return { quality: jpegQuality[preset] };
+}
+
 function qualityFor(format: Format, preset: Preset, params: ImageMagickParams | undefined): number {
   if (format === "webp") return params?.webp?.[preset]?.quality ?? webpQuality[preset];
   if (format === "avif") return params?.avif?.[preset]?.quality ?? avifQuality[preset];

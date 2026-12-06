@@ -51,6 +51,32 @@ describe("convert", () => {
     assert.match(summaryLine(second), /Converted 0 files, skipped 1/);
   });
 
+  it("reports each file as it finishes", async () => {
+    const dir = await tempDir("imgconv-progress-");
+    const first = path.join(dir, "a.jpg");
+    const second = path.join(dir, "b.jpg");
+    await writeJpeg(first, 8, 8);
+    await writeJpeg(second, 8, 8);
+    const seen: string[] = [];
+    const results = await convertPaths({
+      inputs: [dir],
+      format: "webp",
+      preset: "balanced",
+      encoder,
+      overwrite: false,
+      keepMetadata: false,
+      onResult: (result) => {
+        seen.push(result.inputPath);
+      },
+    });
+    assert.deepEqual(
+      seen.toSorted(),
+      results.map((result) => result.inputPath).toSorted(),
+    );
+    assert.equal(seen.length, 2);
+    assert.equal(results.every((result) => result.status === "converted"), true);
+  });
+
   it("names a png-to-png result with .opt and can replace it", async () => {
     const dir = await tempDir("imgconv-opt-");
     const input = path.join(dir, "icon.png");
@@ -253,6 +279,7 @@ copyFileSync(process.argv[3], process.argv[4]);
     const dir = await tempDir("imgconv-case-");
     await writeJpeg(path.join(dir, "Photo.jpg"));
     await writePng(path.join(dir, "photo.png"));
+    const seen: string[] = [];
     const results = await convertPaths({
       inputs: [dir],
       format: "webp",
@@ -261,9 +288,13 @@ copyFileSync(process.argv[3], process.argv[4]);
       overwrite: false,
       keepMetadata: false,
       outDir: path.join(dir, "out"),
+      onResult: (result) => {
+        seen.push(result.status);
+      },
     });
     const statuses = results.map((result) => result.status).sort();
     assert.deepEqual(statuses, ["converted", "failed"]);
+    assert.deepEqual(seen.toSorted(), ["converted", "failed"]);
     const failed = results.find((result) => result.status === "failed");
     assert.match(failed?.message ?? "", /Another input already writes this file/);
   });

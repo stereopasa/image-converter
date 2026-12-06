@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { Worker as NodeWorker } from "node:worker_threads";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import sharp from "sharp";
 import type { EncodeRequest, ImageEncoder } from "../encoder.ts";
 import type { Format, Preset } from "../formats.ts";
@@ -91,8 +91,21 @@ let webpModule: Promise<EncodeModule> | undefined;
 let avifModule: Promise<EncodeModule> | undefined;
 let oxipngModule: Promise<OxiModule> | undefined;
 
+let codecRoot: URL | undefined;
+
+export function setSquooshCodecRoot(directory: string): void {
+  const href = pathToFileURL(directory).href;
+  codecRoot = new URL(href.endsWith("/") ? href : `${href}/`);
+}
+
 function codecUrl(name: string): URL {
+  if (codecRoot) return new URL(`squoosh-codecs/${name}`, codecRoot);
   return new URL(`./squoosh-codecs/${name}`, import.meta.url);
+}
+
+function pthreadEntry(): URL {
+  if (codecRoot) return new URL("squoosh-pthread.cjs", codecRoot);
+  return new URL("./squoosh-pthread.cjs", import.meta.url);
 }
 
 function localPath(input: unknown): string | undefined {
@@ -145,14 +158,13 @@ function installHost(): void {
   };
   (globalThis as { XMLHttpRequest?: unknown }).XMLHttpRequest = xhr;
 
-  const entry = new URL("./squoosh-pthread.cjs", import.meta.url);
   globalThis.Worker = class Worker {
     node: NodeWorker;
     onmessage: ((event: { data: unknown }) => void) | null = null;
     onerror: ((error: unknown) => void) | null = null;
     constructor(url: URL | string, options: { name?: string } = {}) {
       const href = url instanceof URL ? url.href : String(url);
-      this.node = new NodeWorker(entry, { workerData: { href, name: options.name ?? "" } });
+      this.node = new NodeWorker(pthreadEntry(), { workerData: { href, name: options.name ?? "" } });
       workers.push(this.node);
       this.node.on("message", (data) => this.onmessage?.({ data }));
       this.node.on("error", (error) => this.onerror?.(error));
@@ -207,7 +219,7 @@ function squooshCodec(format: Format): string {
   return format;
 }
 
-function squooshOptions(format: Format, preset: Preset, params?: SquooshParams): Record<string, number> {
+export function squooshOptions(format: Format, preset: Preset, params?: SquooshParams): Record<string, number> {
   const override = params?.[format]?.[preset] ?? {};
   switch (format) {
     case "jpeg":

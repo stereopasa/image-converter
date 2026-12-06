@@ -16,6 +16,7 @@ export interface ConvertOptions {
   outDir?: string;
   keepMetadata: boolean;
   concurrency?: number;
+  onResult?: (result: FileResult) => void;
 }
 
 export interface FileResult {
@@ -48,20 +49,32 @@ export async function convertPaths(options: ConvertOptions): Promise<FileResult[
     const outputPath = outputPathFor(inputPath, options.format, outDir);
     const claim = pathKey(outputPath);
     if (claimed.has(claim)) {
-      early.push({
-        inputPath,
-        outputPath,
-        status: "failed",
-        message: "Another input already writes this file",
-      });
+      early.push(
+        report(
+          {
+            inputPath,
+            outputPath,
+            status: "failed",
+            message: "Another input already writes this file",
+          },
+          options.onResult,
+        ),
+      );
       continue;
     }
     claimed.add(claim);
     jobs.push({ inputPath, outputPath });
   }
 
-  const converted = await mapLimit(jobs, options.concurrency ?? 2, (job) => convertOne(job, options));
+  const converted = await mapLimit(jobs, options.concurrency ?? 2, async (job) =>
+    report(await convertOne(job, options), options.onResult),
+  );
   return [...early, ...converted];
+}
+
+function report(result: FileResult, onResult: ConvertOptions["onResult"]): FileResult {
+  onResult?.(result);
+  return result;
 }
 
 async function convertOne(job: Job, options: ConvertOptions): Promise<FileResult> {

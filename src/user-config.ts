@@ -1,7 +1,8 @@
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import { parseCanonicalFormat, parsePreset, type Format, type Preset } from "./formats.ts";
+import { paramFieldKinds, type FieldKind } from "./param-fields.ts";
 
 export const engineIds = ["sharp", "squoosh", "imagemagick", "external"] as const;
 export type EngineId = (typeof engineIds)[number];
@@ -97,85 +98,6 @@ export interface UserConfig {
   params?: EngineParams;
 }
 
-type FieldKind = "number" | "boolean" | "chroma";
-
-const sharpJpegFields = {
-  quality: "number",
-  mozjpeg: "boolean",
-  progressive: "boolean",
-  trellisQuantisation: "boolean",
-  overshootDeringing: "boolean",
-  optimiseScans: "boolean",
-} as const satisfies Record<keyof SharpJpegParams, FieldKind>;
-
-const sharpWebpFields = {
-  quality: "number",
-  effort: "number",
-  smartSubsample: "boolean",
-} as const satisfies Record<keyof SharpWebpParams, FieldKind>;
-
-const sharpAvifFields = {
-  quality: "number",
-  effort: "number",
-  chromaSubsampling: "chroma",
-} as const satisfies Record<keyof SharpAvifParams, FieldKind>;
-
-const sharpPngFields = {
-  palette: "boolean",
-  quality: "number",
-  effort: "number",
-  compressionLevel: "number",
-  adaptiveFiltering: "boolean",
-} as const satisfies Record<keyof SharpPngParams, FieldKind>;
-
-const squooshJpegFields = {
-  quality: "number",
-} as const satisfies Record<keyof SquooshJpegParams, FieldKind>;
-
-const squooshWebpFields = {
-  quality: "number",
-  method: "number",
-} as const satisfies Record<keyof SquooshWebpParams, FieldKind>;
-
-const squooshAvifFields = {
-  quality: "number",
-  speed: "number",
-  subsample: "number",
-} as const satisfies Record<keyof SquooshAvifParams, FieldKind>;
-
-const squooshPngFields = {
-  level: "number",
-} as const satisfies Record<keyof SquooshPngParams, FieldKind>;
-
-const imagemagickQualityFields = {
-  quality: "number",
-} as const satisfies Record<keyof ImageMagickQualityParams, FieldKind>;
-
-const imagemagickPngFields = {
-  compressionLevel: "number",
-} as const satisfies Record<keyof ImageMagickPngParams, FieldKind>;
-
-const sharpFormatFields = {
-  jpeg: sharpJpegFields,
-  webp: sharpWebpFields,
-  avif: sharpAvifFields,
-  png: sharpPngFields,
-} as const satisfies Record<Format, Readonly<Record<string, FieldKind>>>;
-
-const squooshFormatFields = {
-  jpeg: squooshJpegFields,
-  webp: squooshWebpFields,
-  avif: squooshAvifFields,
-  png: squooshPngFields,
-} as const satisfies Record<Format, Readonly<Record<string, FieldKind>>>;
-
-const imagemagickFormatFields = {
-  jpeg: imagemagickQualityFields,
-  webp: imagemagickQualityFields,
-  avif: imagemagickQualityFields,
-  png: imagemagickPngFields,
-} as const satisfies Record<Format, Readonly<Record<string, FieldKind>>>;
-
 export function engineChoice(): string {
   return `${engineIds.slice(0, -1).join(", ")}, or ${engineIds[engineIds.length - 1]}`;
 }
@@ -207,6 +129,17 @@ export async function readUserConfig(filePath = defaultConfigPath()): Promise<Us
     throw new Error(`Could not parse ${filePath}: ${message}`);
   }
   return parseUserConfig(parsed, filePath);
+}
+
+export async function writeUserConfig(config: UserConfig, filePath = defaultConfigPath()): Promise<void> {
+  const body: UserConfig = {};
+  if (config.engine !== undefined) body.engine = config.engine;
+  if (config.preset !== undefined) body.preset = config.preset;
+  if (config.params !== undefined) body.params = config.params;
+  const text = `${JSON.stringify(body, null, 2)}\n`;
+  parseUserConfig(JSON.parse(text) as unknown, filePath);
+  await mkdir(path.dirname(filePath), { recursive: true });
+  await writeFile(filePath, text, "utf8");
 }
 
 function parseUserConfig(value: unknown, filePath: string): UserConfig {
@@ -249,15 +182,20 @@ function parseParams(value: unknown, filePath: string): EngineParams {
   const params: EngineParams = {};
   for (const [key, item] of Object.entries(record)) {
     if (key === "sharp") {
-      params.sharp = parseEngineParams<SharpParams>(item, sharpFormatFields, filePath, "params.sharp");
+      params.sharp = parseEngineParams<SharpParams>(item, paramFieldKinds.sharp, filePath, "params.sharp");
       continue;
     }
     if (key === "squoosh") {
-      params.squoosh = parseEngineParams<SquooshParams>(item, squooshFormatFields, filePath, "params.squoosh");
+      params.squoosh = parseEngineParams<SquooshParams>(item, paramFieldKinds.squoosh, filePath, "params.squoosh");
       continue;
     }
     if (key === "imagemagick") {
-      params.imagemagick = parseEngineParams<ImageMagickParams>(item, imagemagickFormatFields, filePath, "params.imagemagick");
+      params.imagemagick = parseEngineParams<ImageMagickParams>(
+        item,
+        paramFieldKinds.imagemagick,
+        filePath,
+        "params.imagemagick",
+      );
       continue;
     }
     throw new Error(`${filePath}: unknown engine "${key}" in "params"`);
