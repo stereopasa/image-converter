@@ -124,6 +124,7 @@ export function ParamsForm({ initial, onCancel, onSaved }: Props) {
             </button>
           </span>
         </label>
+        <p className="muted">A folder keeps subfolders. Several folders land under their own names.</p>
         {settings.engine === "external" ? (
           <label>
             Engines file

@@ -6,32 +6,59 @@ export function isImageFile(filePath: string): boolean {
   return isImageExtension(path.extname(filePath));
 }
 
+export interface PlacedImage {
+  inputPath: string;
+  root: string;
+}
+
 export async function discoverImages(inputs: readonly string[]): Promise<string[]> {
-  const found: string[] = [];
+  const placed = await discoverPlacedImages(inputs);
+  return placed.map((item) => item.inputPath);
+}
+
+export async function discoverPlacedImages(inputs: readonly string[]): Promise<PlacedImage[]> {
+  const found = new Map<string, string>();
   for (const input of inputs) {
     await walk(input, true, found);
   }
-  found.sort((left, right) => left.localeCompare(right));
-  return found;
+  return [...found.entries()]
+    .map(([inputPath, root]) => ({ inputPath, root }))
+    .sort((left, right) => left.inputPath.localeCompare(right.inputPath));
 }
 
-async function walk(target: string, explicit: boolean, found: string[]): Promise<void> {
+async function walk(
+  target: string,
+  explicit: boolean,
+  found: Map<string, string>,
+  root?: string,
+): Promise<void> {
   const info = await readLink(target);
   if (info.isSymbolicLink()) {
     const followed = await readStat(target);
     if (followed.isDirectory()) return;
-    if (followed.isFile() && shouldInclude(target, explicit)) found.push(path.resolve(target));
-    return;
-  }
-  if (info.isDirectory()) {
-    const entries = await readdir(target, { withFileTypes: true });
-    for (const entry of entries) {
-      if (entry.name.startsWith(".")) continue;
-      await walk(path.join(target, entry.name), false, found);
+    if (followed.isFile() && shouldInclude(target, explicit)) {
+      const inputPath = path.resolve(target);
+      remember(found, inputPath, root ?? path.dirname(inputPath));
     }
     return;
   }
-  if (info.isFile() && shouldInclude(target, explicit)) found.push(path.resolve(target));
+  if (info.isDirectory()) {
+    const directoryRoot = root ?? path.resolve(target);
+    const entries = await readdir(target, { withFileTypes: true });
+    for (const entry of entries) {
+      if (entry.name.startsWith(".")) continue;
+      await walk(path.join(target, entry.name), false, found, directoryRoot);
+    }
+    return;
+  }
+  if (info.isFile() && shouldInclude(target, explicit)) {
+    const inputPath = path.resolve(target);
+    remember(found, inputPath, root ?? path.dirname(inputPath));
+  }
+}
+
+function remember(found: Map<string, string>, inputPath: string, root: string): void {
+  if (!found.has(inputPath)) found.set(inputPath, root);
 }
 
 function shouldInclude(target: string, explicit: boolean): boolean {
