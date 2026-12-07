@@ -122,7 +122,15 @@ On macOS, with Node 24 on your `PATH`:
 bash macos/install.sh
 ```
 
-The installer writes `~/.local/bin/imgconv` and copies `macos/convert-images.sh` to `~/.local/share/imgconv/`. Quick Actions start with `PATH` set to `/usr/bin:/bin:/usr/sbin:/sbin` and skip your shell profile. The wrapper runs the Node recorded at install. When that file is gone, it looks for Node.js 24 or newer in Homebrew (Apple Silicon, Intel, and a keg-only formula such as `node@24`), Vite+ (`~/.vite-plus` and `~/.local/share/vite-plus`), nvm, fnm, Volta, mise, asdf, nodenv, n, and proto. It puts that Node's directory, `/opt/homebrew/bin`, and `/usr/local/bin` on `PATH` for the run, so Homebrew tools such as ImageMagick stay reachable. `IMGCONV_NODE` forces one binary. Run the installer again after moving the repo or pulling changes under `macos/`. An already installed Quick Action keeps the previous format dialog until then.
+On a Mac where installing Node itself is a problem, the installer can keep a private copy:
+
+```bash
+bash macos/install.sh --bundle-node
+```
+
+`--bundle-node` downloads the pinned Node 24 build from nodejs.org into `~/.local/share/imgconv/node/` and records that binary. The checksums live in [macos/node-release.json](macos/node-release.json). If that copy is already the pinned version, the download is skipped. A later `macos/install.sh` with no Node 24 on `PATH` reuses it. The desktop dmg and Windows installer are unchanged. They already ship a runtime.
+
+The installer writes `~/.local/bin/imgconv` and copies `macos/convert-images.sh` to `~/.local/share/imgconv/`. Quick Actions start with `PATH` set to `/usr/bin:/bin:/usr/sbin:/sbin` and skip your shell profile. The wrapper runs the Node recorded at install. When that file is gone, it looks for Node.js 24 or newer in Homebrew (Apple Silicon, Intel, and a keg-only formula such as `node@24`), Vite+ (`~/.vite-plus` and `~/.local/share/vite-plus`), nvm, fnm, Volta, mise, asdf, nodenv, n, proto, and `~/.local/share/imgconv/node`. It puts that Node's directory, `/opt/homebrew/bin`, and `/usr/local/bin` on `PATH` for the run, so Homebrew tools such as ImageMagick stay reachable. `IMGCONV_NODE` forces one binary. Run the installer again after moving the repo or pulling changes under `macos/`. An already installed Quick Action keeps the previous format dialog until then.
 
 Add the Quick Action once in Automator:
 

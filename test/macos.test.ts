@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { chmod, mkdir, readFile, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, it } from "node:test";
@@ -97,6 +98,48 @@ function isolated(home: string, extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEn
     PROTO_HOME: path.join(home, "proto-none"),
     ...extra,
   };
+}
+
+function installEnv(home: string, extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
+  return {
+    HOME: home,
+    PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
+    IMGCONV_NODE: "",
+    IMGCONV_NODE_HINT: "",
+    IMGCONV_NODE_TARBALL: "",
+    IMGCONV_NODE_SHA256: "",
+    ...extra,
+  };
+}
+
+async function writeDelegatingNode(file: string, version: string): Promise<void> {
+  await mkdir(path.dirname(file), { recursive: true });
+  const body = [
+    "#!/bin/bash",
+    'if [[ "${1:-}" == "-p" && "${2:-}" == "process.versions.node" ]]; then',
+    `  printf '%s\\n' ${JSON.stringify(version)}`,
+    "  exit 0",
+    "fi",
+    'if [[ "${1:-}" == "-v" || "${1:-}" == "--version" ]]; then',
+    `  printf 'v%s\\n' ${JSON.stringify(version)}`,
+    "  exit 0",
+    "fi",
+    `exec ${JSON.stringify(process.execPath)} "$@"`,
+    "",
+  ].join("\n");
+  await writeFile(file, body);
+  await chmod(file, 0o755);
+}
+
+async function pinnedNodeTarball(version: string): Promise<{ tarball: string; sha256: string }> {
+  const dir = await tempDir("imgconv-node-tar-");
+  const top = `node-v${version}-darwin-arm64`;
+  await writeDelegatingNode(path.join(dir, top, "bin/node"), version);
+  const tarball = path.join(dir, "node.tar.gz");
+  const packed = await run("tar", ["-czf", tarball, "-C", dir, top]);
+  assert.equal(packed.code, 0, packed.stderr);
+  const sha256 = createHash("sha256").update(await readFile(tarball)).digest("hex");
+  return { tarball, sha256 };
 }
 
 async function writeFakeNode(file: string, version: string): Promise<void> {
@@ -281,5 +324,130 @@ describe("node lookup for quick actions", () => {
     assert.equal(result.code, 1);
     assert.match(result.stderr, /could not find Node\.js 24/);
     assert.match(result.stderr, /Vite\+/);
+    assert.match(result.stderr, /--bundle-node/);
+  });
+
+  it("uses a private Node when nothing else is installed", async () => {
+    const home = await tempDir("imgconv-node-");
+    const bundled = path.join(home, ".local/share/imgconv/node/bin/node");
+    await writeFakeNode(bundled, "24.9.0");
+    const result = await resolveNode(home);
+    assert.equal(result.code, 0, result.stderr);
+    assert.equal(result.stdout.trim(), bundled);
+  });
+
+  it("prefers Homebrew over the private Node", async () => {
+    const home = await tempDir("imgconv-node-");
+    const brew = path.join(home, "brew");
+    const linked = path.join(brew, "bin/node");
+    await writeFakeNode(linked, "24.3.0");
+    await writeFakeNode(path.join(home, ".local/share/imgconv/node/bin/node"), "24.23.0");
+    const result = await resolveNode(home, { IMGCONV_BREW_PREFIXES: brew });
+    assert.equal(result.code, 0, result.stderr);
+    assert.equal(result.stdout.trim(), linked);
+  });
+});
+
+describe("bundled node", () => {
+  it("keeps the system Node when --bundle-node is not set", async () => {
+    const home = await tempDir("imgconv-home-");
+    await writeFakeNode(path.join(home, ".local/share/imgconv/node/bin/node"), "24.0.0");
+    const result = await run("bash", [path.join(root, "macos/install.sh")], {
+      env: installEnv(home, { PATH: `${path.dirname(process.execPath)}:/usr/bin:/bin` }),
+    });
+    assert.equal(result.code, 0, result.stderr);
+    assert.match(result.stdout, new RegExp(`Using v${process.versions.node}`));
+    assert.equal(result.stdout.includes("private Node under"), false);
+    const hint = await readFile(path.join(home, ".local/share/imgconv/node-hint"), "utf8");
+    assert.equal(hint.trim(), process.execPath);
+  });
+
+  it("reuses a private Node when nothing on PATH is new enough", async () => {
+    const home = await tempDir("imgconv-home-");
+    const bundled = path.join(home, ".local/share/imgconv/node/bin/node");
+    await writeDelegatingNode(bundled, "24.5.0");
+    const result = await run("bash", [path.join(root, "macos/install.sh")], {
+      env: installEnv(home),
+    });
+    assert.equal(result.code, 0, result.stderr);
+    assert.match(result.stdout, /Using v24\.5\.0/);
+    assert.match(result.stdout, /private Node under/);
+    const hint = await readFile(path.join(home, ".local/share/imgconv/node-hint"), "utf8");
+    assert.equal(hint.trim(), bundled);
+    const help = await run(path.join(home, ".local/bin/imgconv"), ["--version"], {
+      env: installEnv(home),
+    });
+    assert.equal(help.code, 0, help.stderr);
+    assert.equal(help.stdout.trim(), "0.1.0");
+  });
+
+  it("names --bundle-node when Node 24 is missing", async () => {
+    const home = await tempDir("imgconv-home-");
+    const result = await run("bash", [path.join(root, "macos/install.sh")], {
+      env: installEnv(home),
+    });
+    assert.equal(result.code, 1);
+    assert.match(result.stderr, /Node\.js 24 or newer is required/);
+    assert.match(result.stderr, /--bundle-node/);
+  });
+
+  it("refuses --bundle-node off macOS", async (t) => {
+    if (process.platform === "darwin") {
+      t.skip("the download is supported on macOS");
+      return;
+    }
+    const home = await tempDir("imgconv-home-");
+    const result = await run("bash", [path.join(root, "macos/install.sh"), "--bundle-node"], {
+      env: installEnv(home, { PATH: `${path.dirname(process.execPath)}:/usr/bin:/bin` }),
+    });
+    assert.equal(result.code, 1);
+    assert.match(result.stderr, /macOS build of Node\.js/);
+  });
+
+  it("unpacks a pinned Node and skips a second download", async () => {
+    const home = await tempDir("imgconv-home-");
+    const release = JSON.parse(await readFile(path.join(root, "macos/node-release.json"), "utf8")) as { version: string };
+    const packed = await pinnedNodeTarball(release.version);
+    const env = installEnv(home, {
+      IMGCONV_NODE_TARBALL: packed.tarball,
+      IMGCONV_NODE_SHA256: packed.sha256,
+    });
+    const first = await run("bash", [path.join(root, "macos/install.sh"), "--bundle-node"], { env });
+    assert.equal(first.code, 0, first.stderr);
+    assert.match(first.stdout, new RegExp(`Unpacking Node\\.js v${release.version}`));
+    assert.match(first.stdout, /private Node under/);
+    assert.equal(first.stdout.includes("Installing imgconv dependencies"), false);
+    const bundled = path.join(home, ".local/share/imgconv/node/bin/node");
+    const hint = await readFile(path.join(home, ".local/share/imgconv/node-hint"), "utf8");
+    assert.equal(hint.trim(), bundled);
+    const wrapper = await readFile(path.join(home, ".local/bin/imgconv"), "utf8");
+    assert.match(wrapper, /resolve-node\.sh/);
+    const help = await run(path.join(home, ".local/bin/imgconv"), ["--version"], {
+      env: { ...isolated(home), IMGCONV_NODE_HINT: "/missing/node" },
+    });
+    assert.equal(help.code, 0, help.stderr);
+    assert.equal(help.stdout.trim(), "0.1.0");
+
+    const second = await run("bash", [path.join(root, "macos/install.sh"), "--bundle-node"], {
+      env: installEnv(home, { IMGCONV_NODE_TARBALL: path.join(home, "missing.tar.gz") }),
+    });
+    assert.equal(second.code, 0, second.stderr);
+    assert.equal(second.stdout.includes("Unpacking"), false);
+    assert.equal(second.stdout.includes("Downloading"), false);
+  });
+
+  it("rejects a Node tarball whose checksum does not match", async () => {
+    const home = await tempDir("imgconv-home-");
+    const release = JSON.parse(await readFile(path.join(root, "macos/node-release.json"), "utf8")) as { version: string };
+    const packed = await pinnedNodeTarball(release.version);
+    const result = await run("bash", [path.join(root, "macos/install.sh"), "--bundle-node"], {
+      env: installEnv(home, {
+        IMGCONV_NODE_TARBALL: packed.tarball,
+        IMGCONV_NODE_SHA256: "0".repeat(64),
+      }),
+    });
+    assert.equal(result.code, 1);
+    assert.match(result.stderr, /checksum does not match/);
+    await assert.rejects(readFile(path.join(home, ".local/share/imgconv/node/bin/node")));
   });
 });
