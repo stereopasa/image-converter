@@ -324,7 +324,11 @@ search_n
 search_proto
 try_one "$HOME/.nix-profile/bin/node" || true
 
+# Last, so Homebrew and version managers still win when the recorded Node is gone.
+# macos/install.sh --bundle-node puts this copy here.
+try_one "$HOME/.local/share/imgconv/node/bin/node" || true
+
 echo "imgconv could not find Node.js ${MIN_MAJOR} or newer." >&2
-echo "Searched Homebrew, Vite+, nvm, fnm, Volta, mise, asdf, nodenv, n, and proto." >&2
-echo "Install Node.js ${MIN_MAJOR}+ or set IMGCONV_NODE to the binary, then run macos/install.sh again." >&2
+echo "Searched Homebrew, Vite+, nvm, fnm, Volta, mise, asdf, nodenv, n, proto, and ~/.local/share/imgconv/node." >&2
+echo "Install Node.js ${MIN_MAJOR}+, run macos/install.sh --bundle-node, or set IMGCONV_NODE to the binary." >&2
 exit 1
