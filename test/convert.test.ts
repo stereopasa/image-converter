@@ -210,7 +210,7 @@ copyFileSync(process.argv[3], process.argv[4]);
         scale: 0.5,
       });
       assert.equal(results[0]?.status, "converted", `${encoder.id}: ${results[0]?.message}`);
-      assert.equal(results[0]?.outputPath, path.join(dir, "photo.50.png"));
+      assert.equal(results[0]?.outputPath, path.join(dir, "photo@0.5x.png"));
       const meta = await sharp(results[0]?.outputPath).metadata();
       assert.equal(meta.width, 16, encoder.id);
       assert.equal(meta.height, 16, encoder.id);
@@ -233,8 +233,8 @@ copyFileSync(process.argv[3], process.argv[4]);
       });
       assert.equal(results[0]?.status, "converted", results[0]?.message);
     }
-    const half = await sharp(path.join(dir, "photo.50.png")).metadata();
-    const quarter = await sharp(path.join(dir, "photo.25.png")).metadata();
+    const half = await sharp(path.join(dir, "photo@0.5x.png")).metadata();
+    const quarter = await sharp(path.join(dir, "photo@0.25x.png")).metadata();
     assert.equal(half.width, 20);
     assert.equal(half.height, 10);
     assert.equal(quarter.width, 10);
