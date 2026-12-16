@@ -1,5 +1,5 @@
 export const scalePresets = [
-  { factor: 0.24, label: "24%" },
+  { factor: 0.25, label: "25%" },
   { factor: 0.33, label: "33%" },
   { factor: 0.5, label: "50%" },
   { factor: 0.66, label: "66%" },

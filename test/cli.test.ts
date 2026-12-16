@@ -33,7 +33,7 @@ describe("cli", () => {
     assert.match(help.stdout, /engines\.json is the command file for --engine external/);
     assert.match(help.stdout, /squoosh applies EXIF orientation and cannot keep metadata/);
     assert.match(help.stdout, /--scale <factor>/);
-    assert.match(help.stdout, /0\.24, 0\.33, 0\.5, 0\.66, 0\.75, 0\.8/);
+    assert.match(help.stdout, /0\.25, 0\.33, 0\.5, 0\.66, 0\.75, 0\.8/);
     assert.match(help.stdout, /external engine cannot downscale/);
     assert.equal(formats[0], "webp");
     const version = await run(process.execPath, [path.join(root, "src/cli.ts"), "--version"]);
@@ -124,12 +124,12 @@ describe("cli", () => {
       "--to",
       "png",
       "--scale",
-      "0.25",
+      "0.24",
       input,
     ]);
     assert.equal(rejected.code, 2);
-    assert.match(rejected.stderr, /Unknown scale "0\.25"/);
-    assert.match(rejected.stderr, /0\.24, 0\.33, 0\.5, 0\.66, 0\.75, 0\.8/);
+    assert.match(rejected.stderr, /Unknown scale "0\.24"/);
+    assert.match(rejected.stderr, /0\.25, 0\.33, 0\.5, 0\.66, 0\.75, 0\.8/);
   });
 
   it("rejects squoosh when metadata would be kept", async () => {

@@ -19,7 +19,7 @@ node src/cli.ts convert --to webp --preset smaller ./Album
 | `--preset` | `smaller`, `balanced` (default), or `best` |
 | `--engine` | `sharp` (default), `squoosh`, `imagemagick`, or `external` |
 | `--out-dir` | Write into this directory instead of beside each source. Subfolders are kept. Several folders land under their own names |
-| `--scale` | Downscale both sides by `0.24`, `0.33`, `0.5`, `0.66`, `0.75`, or `0.8`. Omit it to keep the original pixel size |
+| `--scale` | Downscale both sides by `0.25`, `0.33`, `0.5`, `0.66`, `0.75`, or `0.8`. Omit it to keep the original pixel size |
 | `--overwrite` | Replace an existing result |
 | `--keep-metadata` | Keep EXIF and other metadata, including GPS |
 
@@ -148,7 +148,7 @@ Add the Quick Action once in Automator:
 
 5. Save. Automator stores it in `~/Library/Services`, and that save is what registers it with Finder.
 
-In Finder, select images and/or folders, then right-click, **Quick Actions**, and choose the name you saved. Pick WebP, AVIF, JPEG, or PNG. WebP is the default. Then pick a scale: Original (the default), 24%, 33%, 50%, 66%, 75%, or 80%. The preset comes from config, or `balanced`. A notification shows the summary. `IMGCONV_SCALE` skips that list, the same way `IMGCONV_FORMAT` skips the format list. Unset, it leaves the pixels at their original size when the format was also provided up front.
+In Finder, select images and/or folders, then right-click, **Quick Actions**, and choose the name you saved. Pick WebP, AVIF, JPEG, or PNG. WebP is the default. Then pick a scale: Original (the default), 25%, 33%, 50%, 66%, 75%, or 80%. The preset comes from config, or `balanced`. A notification shows the summary. `IMGCONV_SCALE` skips that list, the same way `IMGCONV_FORMAT` skips the format list. Unset, it leaves the pixels at their original size when the format was also provided up front.
 
 **Pass input** has to stay **as arguments**. **to stdin** leaves the script with no paths, so it reports that no files were selected. The **Run** button inside Automator has no Finder selection and fails the same way. macOS's built-in **Convert Image** action is separate and only offers JPEG, PNG, and HEIF.
 

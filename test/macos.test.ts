@@ -37,10 +37,10 @@ describe("macos quick action", () => {
     assert.equal(meta.width, 16);
     assert.equal(meta.height, 16);
     const rejected = await run("bash", [path.join(root, "macos/convert-images.sh"), input], {
-      env: { IMGCONV: wrapper, IMGCONV_FORMAT: "png", IMGCONV_SCALE: "0.25", HOME: dir },
+      env: { IMGCONV: wrapper, IMGCONV_FORMAT: "png", IMGCONV_SCALE: "0.24", HOME: dir },
     });
     assert.equal(rejected.code, 1);
-    assert.match(rejected.stderr, /Unknown scale: 0\.25/);
+    assert.match(rejected.stderr, /Unknown scale: 0\.24/);
   });
 
   it("installs a wrapper that runs on this Node", async () => {
@@ -74,7 +74,7 @@ describe("macos quick action", () => {
     assert.match(script, /default items \{"Original"\}/);
     const source = await readFile(path.join(root, "macos/convert-images.sh"), "utf8");
     assert.match(source, /set formats to \{"WebP", "AVIF", "JPEG", "PNG"\}/);
-    assert.match(source, /set scales to \{"Original", "24%", "33%", "50%", "66%", "75%", "80%"\}/);
+    assert.match(source, /set scales to \{"Original", "25%", "33%", "50%", "66%", "75%", "80%"\}/);
     assert.match(source, /default items \{"WebP"\}/);
     assert.match(source, /default items \{"Original"\}/);
   });

@@ -17,10 +17,11 @@ const controls: ConvertControls = {
 
 describe("scale", () => {
   it("lists the preset factors", () => {
-    assert.equal(scalePresetList(), "0.24, 0.33, 0.5, 0.66, 0.75, 0.8");
+    assert.equal(scalePresetList(), "0.25, 0.33, 0.5, 0.66, 0.75, 0.8");
+    assert.equal(parseScalePreset("0.25"), 0.25);
     assert.equal(parseScalePreset("0.5"), 0.5);
     assert.equal(parseScalePreset("0.8"), 0.8);
-    assert.equal(parseScalePreset("0.25"), undefined);
+    assert.equal(parseScalePreset("0.24"), undefined);
     assert.equal(parseScalePreset("0.50"), undefined);
     assert.equal(parseScalePreset("1"), undefined);
     assert.equal(isScalePreset(0.33), true);
@@ -30,7 +31,7 @@ describe("scale", () => {
   it("rounds each side and keeps at least one pixel", () => {
     assert.deepEqual(scaledSize(100, 50, 0.33), { width: 33, height: 17 });
     assert.deepEqual(scaledSize(32, 32, 0.5), { width: 16, height: 16 });
-    assert.deepEqual(scaledSize(1, 1, 0.24), { width: 1, height: 1 });
+    assert.deepEqual(scaledSize(1, 1, 0.25), { width: 1, height: 1 });
   });
 
   it("accepts a custom app factor and rejects 1", () => {

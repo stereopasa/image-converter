@@ -58,7 +58,7 @@ scale=""
 if [[ -n "${IMGCONV_SCALE+x}" ]]; then
   case "${IMGCONV_SCALE}" in
     "" | original | Original) scale="" ;;
-    0.24 | 0.33 | 0.5 | 0.66 | 0.75 | 0.8) scale="${IMGCONV_SCALE}" ;;
+    0.25 | 0.33 | 0.5 | 0.66 | 0.75 | 0.8) scale="${IMGCONV_SCALE}" ;;
     *)
       echo "Unknown scale: ${IMGCONV_SCALE}" >&2
       notify "Unknown scale: ${IMGCONV_SCALE}"
@@ -68,7 +68,7 @@ if [[ -n "${IMGCONV_SCALE+x}" ]]; then
 elif [[ -z "${IMGCONV_FORMAT:-}" ]]; then
   choice="$(
     osascript <<'EOF'
-set scales to {"Original", "24%", "33%", "50%", "66%", "75%", "80%"}
+set scales to {"Original", "25%", "33%", "50%", "66%", "75%", "80%"}
 set picked to choose from list scales with prompt "Scale" default items {"Original"}
 if picked is false then
   return ""
@@ -80,7 +80,7 @@ EOF
   case "$choice" in
     "" | false) exit 0 ;;
     Original) scale="" ;;
-    24%) scale="0.24" ;;
+    25%) scale="0.25" ;;
     33%) scale="0.33" ;;
     50%) scale="0.5" ;;
     66%) scale="0.66" ;;
