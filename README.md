@@ -25,7 +25,7 @@ node src/cli.ts convert --to webp --preset smaller ./Album
 
 `photo.jpg` converted to AVIF becomes `photo.avif`. A same-format result becomes `photo.opt.jpg`, so the source is never the destination. With `--out-dir ./out`, `Album/2024/shot.jpg` becomes `out/2024/shot.webp`. Passing several folders places each one under its own name, such as `out/Vacation/` and `out/Scans/`. Existing results are skipped unless `--overwrite` is set. Folders are walked recursively. Hidden files are skipped unless you pass the hidden file itself. ICC profiles stay. Other metadata is dropped unless `--keep-metadata` is set.
 
-`--scale 0.5` shrinks each side by half after EXIF orientation. Each side is rounded, and stays at least 1 pixel, so `0.33` turns 100×50 into 33×17. Any other factor is rejected. The external engine cannot downscale, and that file fails.
+`--scale 0.5` shrinks each side by half after EXIF orientation and writes `photo.50.avif`. A later `--scale 0.25` writes `photo.25.avif` beside it. Each side is rounded, and stays at least 1 pixel, so `0.33` turns 100×50 into 33×17 and the file `photo.33.avif`. A same-format half-size result is `photo.50.jpg`. Any other factor is rejected. The external engine cannot downscale, and that file fails.
 
 Defaults, preset numbers, and external commands are in [Configuration](#configuration).
 

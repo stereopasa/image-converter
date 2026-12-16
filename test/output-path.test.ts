@@ -14,6 +14,14 @@ describe("output paths", () => {
     assert.equal(result, path.join("/photos", "shot.jpg"));
   });
 
+  it("keeps each scale in the file name", () => {
+    assert.equal(outputPathFor("/photos/shot.jpg", "webp", undefined, undefined, 0.5), path.join("/photos", "shot.50.webp"));
+    assert.equal(outputPathFor("/photos/shot.jpg", "jpeg", undefined, undefined, 0.25), path.join("/photos", "shot.25.jpg"));
+    assert.equal(outputPathFor("/photos/shot.jpg", "avif", undefined, undefined, 0.8), path.join("/photos", "shot.80.avif"));
+    assert.equal(outputPathFor("/photos/shot.jpg", "png", undefined, undefined, 0.33), path.join("/photos", "shot.33.png"));
+    assert.equal(outputPathFor("/photos/shot.jpg", "webp", undefined, undefined, 0.125), path.join("/photos", "shot.12.5.webp"));
+  });
+
   it("inserts .opt when the result would replace the source", () => {
     assert.equal(outputPathFor("/photos/shot.jpg", "jpeg"), path.join("/photos", "shot.opt.jpg"));
     assert.equal(outputPathFor("/photos/shot.JPG", "jpeg"), path.join("/photos", "shot.opt.jpg"));

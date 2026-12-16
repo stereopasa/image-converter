@@ -1,5 +1,6 @@
 import path from "node:path";
 import { extensionFor, type Format } from "./formats.ts";
+import { scalePercentToken } from "./scale.ts";
 
 export interface OutputPlacement {
   root: string;
@@ -11,13 +12,15 @@ export function outputPathFor(
   format: Format,
   outDir?: string,
   placement?: OutputPlacement,
+  scale?: number,
 ): string {
   const parsed = path.parse(inputPath);
   const directory = outDir === undefined ? parsed.dir : placedDirectory(inputPath, outDir, placement);
   const extension = extensionFor(format);
-  const candidate = path.join(directory, `${parsed.name}${extension}`);
+  const stem = scale === undefined ? parsed.name : `${parsed.name}.${scalePercentToken(scale)}`;
+  const candidate = path.join(directory, `${stem}${extension}`);
   if (samePath(candidate, inputPath)) {
-    return path.join(directory, `${parsed.name}.opt${extension}`);
+    return path.join(directory, `${stem}.opt${extension}`);
   }
   return candidate;
 }
