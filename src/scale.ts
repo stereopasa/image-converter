@@ -31,9 +31,8 @@ export function parseCustomScale(value: unknown): number | null {
   return value;
 }
 
-export function scalePercentToken(factor: number): string {
-  const percent = Math.round(factor * 10000) / 100;
-  return String(percent);
+export function scaleResolutionSuffix(factor: number): string {
+  return `@${factor}x`;
 }
 
 export function scaledSize(width: number, height: number, factor: number): { width: number; height: number } {

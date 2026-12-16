@@ -115,7 +115,7 @@ describe("cli", () => {
       input,
     ]);
     assert.equal(result.code, 0, result.stderr);
-    const meta = await sharp(path.join(dir, "photo.50.png")).metadata();
+    const meta = await sharp(path.join(dir, "photo@0.5x.png")).metadata();
     assert.equal(meta.width, 16);
     assert.equal(meta.height, 16);
     const rejected = await run(process.execPath, [

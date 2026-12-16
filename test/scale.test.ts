@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { parseControls } from "../desktop/src/shared/controls.ts";
 import type { ConvertControls } from "../desktop/src/shared/types.ts";
-import { isScalePreset, parseCustomScale, parseScalePreset, scaledSize, scalePercentToken, scalePresetList } from "../src/scale.ts";
+import { isScalePreset, parseCustomScale, parseScalePreset, scaledSize, scalePresetList, scaleResolutionSuffix } from "../src/scale.ts";
 
 const controls: ConvertControls = {
   format: "webp",
@@ -32,11 +32,11 @@ describe("scale", () => {
     assert.deepEqual(scaledSize(100, 50, 0.33), { width: 33, height: 17 });
     assert.deepEqual(scaledSize(32, 32, 0.5), { width: 16, height: 16 });
     assert.deepEqual(scaledSize(1, 1, 0.25), { width: 1, height: 1 });
-    assert.equal(scalePercentToken(0.5), "50");
-    assert.equal(scalePercentToken(0.25), "25");
-    assert.equal(scalePercentToken(0.33), "33");
-    assert.equal(scalePercentToken(0.8), "80");
-    assert.equal(scalePercentToken(0.125), "12.5");
+    assert.equal(scaleResolutionSuffix(0.5), "@0.5x");
+    assert.equal(scaleResolutionSuffix(0.25), "@0.25x");
+    assert.equal(scaleResolutionSuffix(0.33), "@0.33x");
+    assert.equal(scaleResolutionSuffix(0.8), "@0.8x");
+    assert.equal(scaleResolutionSuffix(0.125), "@0.125x");
   });
 
   it("accepts a custom app factor and rejects 1", () => {
