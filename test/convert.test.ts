@@ -210,10 +210,35 @@ copyFileSync(process.argv[3], process.argv[4]);
         scale: 0.5,
       });
       assert.equal(results[0]?.status, "converted", `${encoder.id}: ${results[0]?.message}`);
+      assert.equal(results[0]?.outputPath, path.join(dir, "photo.50.png"));
       const meta = await sharp(results[0]?.outputPath).metadata();
       assert.equal(meta.width, 16, encoder.id);
       assert.equal(meta.height, 16, encoder.id);
     }
+  });
+
+  it("writes two scales side by side", async () => {
+    const dir = await tempDir("imgconv-scale-names-");
+    const input = path.join(dir, "photo.jpg");
+    await writeJpeg(input, 40, 20);
+    for (const scale of [0.5, 0.25]) {
+      const results = await convertPaths({
+        inputs: [input],
+        format: "png",
+        preset: "balanced",
+        encoder,
+        overwrite: false,
+        keepMetadata: false,
+        scale,
+      });
+      assert.equal(results[0]?.status, "converted", results[0]?.message);
+    }
+    const half = await sharp(path.join(dir, "photo.50.png")).metadata();
+    const quarter = await sharp(path.join(dir, "photo.25.png")).metadata();
+    assert.equal(half.width, 20);
+    assert.equal(half.height, 10);
+    assert.equal(quarter.width, 10);
+    assert.equal(quarter.height, 5);
   });
 
   it("orients a photo before downscaling", async () => {

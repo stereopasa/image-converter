@@ -33,7 +33,7 @@ describe("macos quick action", () => {
       env: { IMGCONV: wrapper, IMGCONV_FORMAT: "png", IMGCONV_SCALE: "0.5", HOME: dir },
     });
     assert.equal(result.code, 0, result.stderr);
-    const meta = await sharp(path.join(dir, "photo.png")).metadata();
+    const meta = await sharp(path.join(dir, "photo.50.png")).metadata();
     assert.equal(meta.width, 16);
     assert.equal(meta.height, 16);
     const rejected = await run("bash", [path.join(root, "macos/convert-images.sh"), input], {

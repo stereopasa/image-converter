@@ -33,6 +33,7 @@ Options
   -v, --version          Show the version.
 
 The original file is never overwritten. A same-format result is named photo.opt.jpg.
+A scaled result keeps the percent in the name, such as photo.50.webp.
 An output folder keeps subfolders. Several folders land under their own names.
 sharp keeps ICC profiles and drops other metadata unless --keep-metadata is set.
 squoosh applies EXIF orientation and cannot keep metadata, so --keep-metadata fails the file.

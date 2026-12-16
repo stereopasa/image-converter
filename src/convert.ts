@@ -53,6 +53,7 @@ export async function convertPaths(options: ConvertOptions): Promise<FileResult[
       options.format,
       outDir,
       outDir === undefined ? undefined : { root, prefixRoot },
+      options.scale,
     );
     const claim = pathKey(outputPath);
     if (claimed.has(claim)) {
