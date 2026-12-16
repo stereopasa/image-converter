@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, it } from "node:test";
+import sharp from "sharp";
 import { readEnginesFile } from "../src/engines/external-engine.ts";
 import { formats } from "../src/formats.ts";
 import { root, run, tempDir, writeJpeg } from "./helpers.ts";
@@ -31,6 +32,9 @@ describe("cli", () => {
     assert.match(help.stdout, /"preset", "engine", and "params"/);
     assert.match(help.stdout, /engines\.json is the command file for --engine external/);
     assert.match(help.stdout, /squoosh applies EXIF orientation and cannot keep metadata/);
+    assert.match(help.stdout, /--scale <factor>/);
+    assert.match(help.stdout, /0\.24, 0\.33, 0\.5, 0\.66, 0\.75, 0\.8/);
+    assert.match(help.stdout, /external engine cannot downscale/);
     assert.equal(formats[0], "webp");
     const version = await run(process.execPath, [path.join(root, "src/cli.ts"), "--version"]);
     assert.equal(version.stdout.trim(), "0.1.0");
@@ -95,6 +99,37 @@ describe("cli", () => {
     );
     assert.equal(kept.code, 1);
     assert.match(kept.stdout, /squoosh cannot keep metadata/);
+  });
+
+  it("downscales by a preset factor and rejects other factors", async () => {
+    const dir = await tempDir("imgconv-cli-scale-");
+    const input = path.join(dir, "photo.jpg");
+    await writeJpeg(input, 32, 32);
+    const result = await run(process.execPath, [
+      path.join(root, "src/cli.ts"),
+      "convert",
+      "--to",
+      "png",
+      "--scale",
+      "0.5",
+      input,
+    ]);
+    assert.equal(result.code, 0, result.stderr);
+    const meta = await sharp(path.join(dir, "photo.png")).metadata();
+    assert.equal(meta.width, 16);
+    assert.equal(meta.height, 16);
+    const rejected = await run(process.execPath, [
+      path.join(root, "src/cli.ts"),
+      "convert",
+      "--to",
+      "png",
+      "--scale",
+      "0.25",
+      input,
+    ]);
+    assert.equal(rejected.code, 2);
+    assert.match(rejected.stderr, /Unknown scale "0\.25"/);
+    assert.match(rejected.stderr, /0\.24, 0\.33, 0\.5, 0\.66, 0\.75, 0\.8/);
   });
 
   it("rejects squoosh when metadata would be kept", async () => {

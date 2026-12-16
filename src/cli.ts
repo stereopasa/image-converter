@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { convertPaths, renderReport } from "./convert.ts";
 import { createEncoder } from "./create-encoder.ts";
 import { formats, parseFormat, parsePreset, type Preset } from "./formats.ts";
+import { parseScalePreset, scalePresetList } from "./scale.ts";
 import { readUserConfig } from "./user-config.ts";
 
 const formatList = formats.join(", ");
@@ -25,6 +26,7 @@ Options
   --engine <id>          sharp (default), squoosh, imagemagick, or external.
   --engines <file>       External command file. Default: ~/.config/imgconv/engines.json.
   --out-dir <dir>        Write results here, keeping subfolders, instead of beside each source.
+  --scale <factor>       Downscale both sides. One of ${scalePresetList()}.
   --overwrite            Replace an existing result.
   --keep-metadata        Keep EXIF and other metadata. GPS stays in the file.
   -h, --help             Show this help.
@@ -35,6 +37,7 @@ An output folder keeps subfolders. Several folders land under their own names.
 sharp keeps ICC profiles and drops other metadata unless --keep-metadata is set.
 squoosh applies EXIF orientation and cannot keep metadata, so --keep-metadata fails the file.
 imagemagick strips metadata unless --keep-metadata is set.
+--scale is applied after orientation. The external engine cannot downscale.
 
 Config
   ~/.config/imgconv/config.json sets "preset", "engine", and "params".
@@ -51,6 +54,7 @@ interface Parsed {
   engine?: string;
   engines?: string;
   outDir?: string;
+  scale?: string;
   overwrite: boolean;
   keepMetadata: boolean;
   positionals: string[];
@@ -92,6 +96,7 @@ async function main(): Promise<void> {
 
   const config = await readUserConfig();
   const preset = resolvePreset(parsed.preset, config.preset);
+  const scale = resolveScale(parsed.scale);
   const engineId = parsed.engine ?? config.engine ?? "sharp";
   const encoder = await createEncoder(engineId, {
     ...(parsed.engines === undefined ? {} : { enginesPath: parsed.engines }),
@@ -105,6 +110,7 @@ async function main(): Promise<void> {
     overwrite: parsed.overwrite,
     keepMetadata: parsed.keepMetadata,
     ...(parsed.outDir === undefined ? {} : { outDir: parsed.outDir }),
+    ...(scale === undefined ? {} : { scale }),
   });
   console.log(renderReport(results));
   if (results.some((result) => result.status === "failed")) process.exitCode = 1;
@@ -131,6 +137,7 @@ function parse(args: string[]): Parsed {
       engine: { type: "string" },
       engines: { type: "string" },
       "out-dir": { type: "string" },
+      scale: { type: "string" },
       overwrite: { type: "boolean", default: false },
       "keep-metadata": { type: "boolean", default: false },
       help: { type: "boolean", short: "h", default: false },
@@ -149,7 +156,18 @@ function parse(args: string[]): Parsed {
     ...(typeof values.engine === "string" ? { engine: values.engine } : {}),
     ...(typeof values.engines === "string" ? { engines: values.engines } : {}),
     ...(typeof values["out-dir"] === "string" ? { outDir: values["out-dir"] } : {}),
+    ...(typeof values.scale === "string" ? { scale: values.scale } : {}),
   };
+}
+
+function resolveScale(flag: string | undefined): number | undefined {
+  if (flag === undefined) return undefined;
+  const scale = parseScalePreset(flag);
+  if (scale === undefined) {
+    console.error(`Unknown scale "${flag}". Use ${scalePresetList()}.`);
+    process.exit(2);
+  }
+  return scale;
 }
 
 function resolvePreset(flag: string | undefined, configured: Preset | undefined): Preset {

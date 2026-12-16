@@ -25,6 +25,7 @@ export interface ConvertControls {
   keepMetadata: boolean;
   outDir: string;
   enginesPath: string;
+  scale: number | null;
 }
 
 export interface AppState {

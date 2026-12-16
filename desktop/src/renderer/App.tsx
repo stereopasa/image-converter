@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { formatBytes } from "../../../src/format-bytes.ts";
+import { isScaleFactor, isScalePreset, scalePresets } from "../../../src/scale.ts";
 import type { AppState, ConversionResult, ConvertControls } from "../shared/types.ts";
 import { engineIds, formats, presets } from "../shared/types.ts";
 import { ParamsForm } from "./ParamsForm.tsx";
@@ -22,6 +23,7 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [finished, setFinished] = useState(0);
   const [over, setOver] = useState(false);
+  const [scaleUi, setScaleUi] = useState<{ open: boolean; text: string } | null>(null);
 
   useEffect(() => {
     void window.imgconv.getState().then(setState).catch((reason: unknown) => setError(text(reason)));
@@ -30,6 +32,13 @@ export default function App() {
       setFinished((count) => count + 1);
     });
   }, []);
+
+  useEffect(() => {
+    if (!state || scaleUi) return;
+    const scale = state.settings.scale;
+    if (scale !== null && !isScalePreset(scale)) setScaleUi({ open: true, text: String(scale) });
+    else setScaleUi({ open: false, text: "" });
+  }, [state, scaleUi]);
 
   const add = useCallback(async (paths: string[]) => {
     if (paths.length === 0) return;
@@ -63,14 +72,32 @@ export default function App() {
     }
   }
 
+  function onScaleSelect(value: string) {
+    if (value === "custom") {
+      setScaleUi((current) => ({ open: true, text: current?.text ?? "" }));
+      return;
+    }
+    setScaleUi({ open: false, text: "" });
+    void patch({ scale: value === "original" ? null : Number(value) });
+  }
+
+  function onCustomText(text: string) {
+    setScaleUi({ open: true, text });
+    const factor = Number(text);
+    if (text.trim() !== "" && isScaleFactor(factor)) void patch({ scale: factor });
+  }
+
   async function convert() {
     if (!state || rows.length === 0) return;
+    const customFactor = scaleUi?.open ? Number(scaleUi.text) : null;
+    if (scaleUi?.open && (scaleUi.text.trim() === "" || !isScaleFactor(customFactor ?? Number.NaN))) return;
+    const settings = { ...state.settings, scale: scaleUi?.open ? customFactor : state.settings.scale };
     setBusy(true);
     setError(null);
     setSummary(null);
     setFinished(0);
     try {
-      await window.imgconv.updateControls(state.settings);
+      await window.imgconv.updateControls(settings);
       const done = await window.imgconv.convert(rows.map((row) => row.inputPath));
       setSummary(done.summary);
     } catch (reason) {
@@ -112,6 +139,25 @@ export default function App() {
   }
 
   const total = rows.length;
+  const customInvalid = scaleUi?.open === true && (scaleUi.text.trim() === "" || !isScaleFactor(Number(scaleUi.text)));
+  const scaleChoice = scaleUi?.open
+    ? "custom"
+    : state.settings.scale === null
+      ? "original"
+      : isScalePreset(state.settings.scale)
+        ? String(state.settings.scale)
+        : "custom";
+  const activeScale = scaleUi?.open
+    ? isScaleFactor(Number(scaleUi.text))
+      ? Number(scaleUi.text)
+      : null
+    : state.settings.scale;
+  const customText =
+    scaleUi?.open === true
+      ? scaleUi.text
+      : state.settings.scale !== null && !isScalePreset(state.settings.scale)
+        ? String(state.settings.scale)
+        : (scaleUi?.text ?? "");
 
   return (
     <div
@@ -227,7 +273,38 @@ export default function App() {
             ))}
           </select>
         </label>
-        <button type="button" className="btn primary" disabled={busy || total === 0} onClick={() => void convert()}>
+        <label>
+          Scale
+          <select value={scaleChoice} disabled={busy} onChange={(event) => onScaleSelect(event.target.value)}>
+            <option value="original">Original</option>
+            {scalePresets.map((item) => (
+              <option key={item.factor} value={String(item.factor)}>
+                {item.label}
+              </option>
+            ))}
+            <option value="custom">Custom</option>
+          </select>
+        </label>
+        {scaleChoice === "custom" ? (
+          <label>
+            Factor
+            <input
+              type="number"
+              inputMode="decimal"
+              min={0.01}
+              max={0.99}
+              step={0.01}
+              value={customText}
+              disabled={busy}
+              onChange={(event) => onCustomText(event.target.value)}
+            />
+          </label>
+        ) : null}
+        {customInvalid ? <p className="error">Enter a factor greater than 0 and less than 1.</p> : null}
+        {state.settings.engine === "external" && activeScale !== null ? (
+          <p className="error">The external engine cannot downscale.</p>
+        ) : null}
+        <button type="button" className="btn primary" disabled={busy || total === 0 || customInvalid} onClick={() => void convert()}>
           {busy ? `Converting ${finished}/${total}` : `Convert ${total}`}
         </button>
       </footer>

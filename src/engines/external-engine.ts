@@ -46,6 +46,9 @@ export async function createExternalEncoder(filePath: string): Promise<ImageEnco
       return commands[format] !== undefined;
     },
     async encode(request: EncodeRequest): Promise<void> {
+      if (request.scale !== undefined) {
+        throw new Error("The external engine cannot downscale. Choose sharp, squoosh, or imagemagick.");
+      }
       const spec = commands[request.format];
       if (!spec) {
         throw new Error(`The external engine has no ${request.format} command in ${filePath}`);

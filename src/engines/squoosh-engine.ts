@@ -5,6 +5,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import sharp from "sharp";
 import type { EncodeRequest, ImageEncoder } from "../encoder.ts";
 import type { Format, Preset } from "../formats.ts";
+import { scaledOrientedSize } from "../oriented-size.ts";
 import { jpegQuality, squooshAvifQuality, squooshAvifSpeed, webpQuality } from "../preset-numbers.ts";
 import type { SquooshParams } from "../user-config.ts";
 
@@ -261,11 +262,12 @@ export function createSquooshEncoder(params?: SquooshParams): ImageEncoder {
       if (request.keepMetadata) {
         throw new Error("squoosh cannot keep metadata");
       }
-      const { data, info } = await sharp(request.inputPath, { failOn: "none" })
-        .rotate()
-        .ensureAlpha()
-        .raw()
-        .toBuffer({ resolveWithObject: true });
+      let pipeline = sharp(request.inputPath, { failOn: "none" }).rotate().ensureAlpha();
+      if (request.scale !== undefined) {
+        const size = await scaledOrientedSize(request.inputPath, request.scale);
+        pipeline = pipeline.resize(size.width, size.height, { fit: "fill" });
+      }
+      const { data, info } = await pipeline.raw().toBuffer({ resolveWithObject: true });
       if (!info.width || !info.height) throw new Error("squoosh could not read the image");
       const rgba = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
       const knobs = squooshOptions(request.format, request.preset, params);

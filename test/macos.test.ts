@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { chmod, mkdir, readFile, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, it } from "node:test";
+import sharp from "sharp";
 import { root, run, tempDir, writeJpeg } from "./helpers.ts";
 
 describe("macos quick action", () => {
@@ -19,6 +20,27 @@ describe("macos quick action", () => {
     assert.equal(result.code, 0, result.stderr);
     assert.match(result.stdout, /photo\.png/);
     assert.match(result.stdout, /Converted 1 file/);
+  });
+
+  it("passes a preset scale through to imgconv", async () => {
+    const dir = await tempDir("imgconv-mac-scale-");
+    const input = path.join(dir, "photo.jpg");
+    await writeJpeg(input, 32, 32);
+    const wrapper = path.join(dir, "imgconv");
+    await writeFile(wrapper, `#!/bin/bash\nexec "${process.execPath}" "${path.join(root, "src/cli.ts")}" "$@"\n`);
+    await chmod(wrapper, 0o755);
+    const result = await run("bash", [path.join(root, "macos/convert-images.sh"), input], {
+      env: { IMGCONV: wrapper, IMGCONV_FORMAT: "png", IMGCONV_SCALE: "0.5", HOME: dir },
+    });
+    assert.equal(result.code, 0, result.stderr);
+    const meta = await sharp(path.join(dir, "photo.png")).metadata();
+    assert.equal(meta.width, 16);
+    assert.equal(meta.height, 16);
+    const rejected = await run("bash", [path.join(root, "macos/convert-images.sh"), input], {
+      env: { IMGCONV: wrapper, IMGCONV_FORMAT: "png", IMGCONV_SCALE: "0.25", HOME: dir },
+    });
+    assert.equal(rejected.code, 1);
+    assert.match(rejected.stderr, /Unknown scale: 0\.25/);
   });
 
   it("installs a wrapper that runs on this Node", async () => {
@@ -47,10 +69,14 @@ describe("macos quick action", () => {
     assert.equal(installedResolver, sourceResolver);
     const script = await readFile(path.join(home, ".local/share/imgconv/convert-images.sh"), "utf8");
     assert.match(script, /IMGCONV_FORMAT/);
+    assert.match(script, /IMGCONV_SCALE/);
     assert.match(script, /default items \{"WebP"\}/);
+    assert.match(script, /default items \{"Original"\}/);
     const source = await readFile(path.join(root, "macos/convert-images.sh"), "utf8");
     assert.match(source, /set formats to \{"WebP", "AVIF", "JPEG", "PNG"\}/);
+    assert.match(source, /set scales to \{"Original", "24%", "33%", "50%", "66%", "75%", "80%"\}/);
     assert.match(source, /default items \{"WebP"\}/);
+    assert.match(source, /default items \{"Original"\}/);
   });
 
   it("runs a Homebrew node@24 keg when the saved Node path is gone", async () => {

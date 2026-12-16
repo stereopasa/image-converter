@@ -195,6 +195,97 @@ copyFileSync(process.argv[3], process.argv[4]);
     assert.equal(meta.height, 32);
   });
 
+  it("downscales a square image with sharp and squoosh", async () => {
+    const dir = await tempDir("imgconv-scale-square-");
+    const input = path.join(dir, "photo.jpg");
+    await writeJpeg(input, 32, 32);
+    for (const encoder of [createSharpEncoder(), createSquooshEncoder()]) {
+      const results = await convertPaths({
+        inputs: [input],
+        format: "png",
+        preset: "balanced",
+        encoder,
+        overwrite: true,
+        keepMetadata: false,
+        scale: 0.5,
+      });
+      assert.equal(results[0]?.status, "converted", `${encoder.id}: ${results[0]?.message}`);
+      const meta = await sharp(results[0]?.outputPath).metadata();
+      assert.equal(meta.width, 16, encoder.id);
+      assert.equal(meta.height, 16, encoder.id);
+    }
+  });
+
+  it("orients a photo before downscaling", async () => {
+    const dir = await tempDir("imgconv-scale-orient-");
+    const input = path.join(dir, "wide.jpg");
+    await sharp({
+      create: { width: 32, height: 16, channels: 3, background: { r: 20, g: 120, b: 200 } },
+    })
+      .jpeg()
+      .withMetadata({ orientation: 6 })
+      .toFile(input);
+    for (const encoder of [createSharpEncoder(), createSquooshEncoder()]) {
+      const results = await convertPaths({
+        inputs: [input],
+        format: "png",
+        preset: "balanced",
+        encoder,
+        overwrite: true,
+        keepMetadata: false,
+        scale: 0.5,
+      });
+      assert.equal(results[0]?.status, "converted", `${encoder.id}: ${results[0]?.message}`);
+      const meta = await sharp(results[0]?.outputPath).metadata();
+      assert.equal(meta.width, 8, encoder.id);
+      assert.equal(meta.height, 16, encoder.id);
+    }
+  });
+
+  it("rounds each side when downscaling", async () => {
+    const dir = await tempDir("imgconv-scale-round-");
+    const input = path.join(dir, "photo.jpg");
+    await writeJpeg(input, 100, 50);
+    const results = await convertPaths({
+      inputs: [input],
+      format: "png",
+      preset: "balanced",
+      encoder,
+      overwrite: false,
+      keepMetadata: false,
+      scale: 0.33,
+    });
+    assert.equal(results[0]?.status, "converted", results[0]?.message);
+    const meta = await sharp(results[0]?.outputPath).metadata();
+    assert.equal(meta.width, 33);
+    assert.equal(meta.height, 17);
+  });
+
+  it("fails an external encode that asks for a scale", async () => {
+    const dir = await tempDir("imgconv-external-scale-");
+    const input = path.join(dir, "photo.jpg");
+    await writeJpeg(input);
+    const config = path.join(dir, "engines.json");
+    await writeFile(
+      config,
+      JSON.stringify({
+        webp: { command: process.execPath, args: ["-e", "process.exit(0)"] },
+      }),
+    );
+    const external = await createExternalEncoder(config);
+    const results = await convertPaths({
+      inputs: [input],
+      format: "webp",
+      preset: "balanced",
+      encoder: external,
+      overwrite: false,
+      keepMetadata: false,
+      scale: 0.5,
+    });
+    assert.equal(results[0]?.status, "failed");
+    assert.match(results[0]?.message ?? "", /external engine cannot downscale/);
+  });
+
   it("fails a squoosh encode that asks to keep metadata", async () => {
     const dir = await tempDir("imgconv-squoosh-meta-");
     const input = path.join(dir, "photo.jpg");
