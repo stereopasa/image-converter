@@ -136,6 +136,7 @@ async function runConvert(sender: WebContents, inputs: unknown): Promise<{ summa
       overwrite: settings.overwrite,
       keepMetadata: settings.keepMetadata,
       ...(settings.outDir === "" ? {} : { outDir: settings.outDir }),
+      ...(settings.scale === null ? {} : { scale: settings.scale }),
       onResult: (result) => {
         allowRead(result.inputPath);
         if (result.outputPath) allowRead(result.outputPath);

@@ -1,13 +1,15 @@
 import { builtinParams } from "../../../src/builtin-params.ts";
 import { defaultEnginesPath } from "../../../src/create-encoder.ts";
 import type { Format, Preset } from "../../../src/formats.ts";
-import { parseFormat, parsePreset } from "../../../src/formats.ts";
 import { fieldsFor } from "../../../src/param-fields.ts";
 import type { EngineId, EngineParams, UserConfig } from "../../../src/user-config.ts";
-import { defaultConfigPath, parseEngine, readUserConfig, writeUserConfig } from "../../../src/user-config.ts";
+import { defaultConfigPath, readUserConfig, writeUserConfig } from "../../../src/user-config.ts";
+import { parseControls } from "../shared/controls.ts";
 import { blockFromDraft, withPresetBlock, type ParamsTree } from "../shared/params.ts";
 import type { AppState, ConvertControls, FieldDescription, ParamValue, SaveDraft } from "../shared/types.ts";
 import { readSession, writeSession } from "./session.ts";
+
+export { parseControls };
 
 export async function getState(): Promise<AppState> {
   const config = await readUserConfig();
@@ -67,24 +69,6 @@ export function describe(settings: ConvertControls, params: EngineParams | undef
   });
 }
 
-export function parseControls(input: ConvertControls): ConvertControls {
-  const format = parseFormat(input.format);
-  const preset = parsePreset(input.preset);
-  const engine = parseEngine(input.engine);
-  if (!format) throw new Error(`Unknown format "${input.format}".`);
-  if (!preset) throw new Error(`Unknown preset "${input.preset}".`);
-  if (!engine) throw new Error(`Unknown engine "${input.engine}".`);
-  return {
-    format,
-    preset,
-    engine,
-    overwrite: input.overwrite === true,
-    keepMetadata: input.keepMetadata === true,
-    outDir: typeof input.outDir === "string" ? input.outDir : "",
-    enginesPath: typeof input.enginesPath === "string" ? input.enginesPath : "",
-  };
-}
-
 function controlsFrom(config: UserConfig, session: ReturnType<typeof readSession>): ConvertControls {
   return {
     format: session.format,
@@ -94,6 +78,7 @@ function controlsFrom(config: UserConfig, session: ReturnType<typeof readSession
     keepMetadata: session.keepMetadata,
     outDir: session.outDir,
     enginesPath: session.enginesPath,
+    scale: session.scale,
   };
 }
 

@@ -15,6 +15,7 @@ export interface ConvertOptions {
   overwrite: boolean;
   outDir?: string;
   keepMetadata: boolean;
+  scale?: number;
   concurrency?: number;
   onResult?: (result: FileResult) => void;
 }
@@ -106,6 +107,7 @@ async function convertOne(job: Job, options: ConvertOptions): Promise<FileResult
       format: options.format,
       preset: options.preset,
       keepMetadata: options.keepMetadata,
+      ...(options.scale === undefined ? {} : { scale: options.scale }),
     });
     await rename(temporary, job.outputPath);
     const outputStat = await stat(job.outputPath);

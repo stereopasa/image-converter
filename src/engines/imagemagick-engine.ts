@@ -1,5 +1,6 @@
 import type { EncodeRequest, ImageEncoder } from "../encoder.ts";
 import type { Format, Preset } from "../formats.ts";
+import { scaledOrientedSize } from "../oriented-size.ts";
 import { avifQuality, jpegQuality, webpQuality } from "../preset-numbers.ts";
 import { captureCommand, commandExists, runCommand } from "../run-command.ts";
 import type { ImageMagickParams } from "../user-config.ts";
@@ -25,13 +26,19 @@ export async function createImageMagickEncoder(params?: ImageMagickParams): Prom
       if (!writable.has(request.format)) {
         throw new Error(`ImageMagick cannot write ${request.format}`);
       }
-      await runCommand(command, magickArgs(request, params));
+      const size = request.scale === undefined ? undefined : await scaledOrientedSize(request.inputPath, request.scale);
+      await runCommand(command, imageMagickArgs(request, params, size));
     },
   };
 }
 
-function magickArgs(request: EncodeRequest, params: ImageMagickParams | undefined): string[] {
+export function imageMagickArgs(
+  request: EncodeRequest,
+  params: ImageMagickParams | undefined,
+  size?: { width: number; height: number },
+): string[] {
   const args = [request.inputPath, "-auto-orient"];
+  if (size) args.push("-resize", `${size.width}x${size.height}!`);
   if (!request.keepMetadata) args.push("-strip");
   if (request.format === "png") {
     const level = params?.png?.[request.preset]?.compressionLevel ?? 9;

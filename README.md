@@ -19,10 +19,13 @@ node src/cli.ts convert --to webp --preset smaller ./Album
 | `--preset` | `smaller`, `balanced` (default), or `best` |
 | `--engine` | `sharp` (default), `squoosh`, `imagemagick`, or `external` |
 | `--out-dir` | Write into this directory instead of beside each source. Subfolders are kept. Several folders land under their own names |
+| `--scale` | Downscale both sides by `0.25`, `0.33`, `0.5`, `0.66`, `0.75`, or `0.8`. Omit it to keep the original pixel size |
 | `--overwrite` | Replace an existing result |
 | `--keep-metadata` | Keep EXIF and other metadata, including GPS |
 
 `photo.jpg` converted to AVIF becomes `photo.avif`. A same-format result becomes `photo.opt.jpg`, so the source is never the destination. With `--out-dir ./out`, `Album/2024/shot.jpg` becomes `out/2024/shot.webp`. Passing several folders places each one under its own name, such as `out/Vacation/` and `out/Scans/`. Existing results are skipped unless `--overwrite` is set. Folders are walked recursively. Hidden files are skipped unless you pass the hidden file itself. ICC profiles stay. Other metadata is dropped unless `--keep-metadata` is set.
+
+`--scale 0.5` shrinks each side by half after EXIF orientation. Each side is rounded, and stays at least 1 pixel, so `0.33` turns 100×50 into 33×17. Any other factor is rejected. The external engine cannot downscale, and that file fails.
 
 Defaults, preset numbers, and external commands are in [Configuration](#configuration).
 
@@ -102,7 +105,7 @@ The example file starts from `cjpeg`, `oxipng`, `cwebp`, and `avifenc`. `cjpeg` 
 
 ## Desktop
 
-A small window for the same convert pipeline, on macOS and Windows. It stays narrow: drop images, pick format, preset, and engine, then convert. Params edits the shared `config.json` (preset, engine, and the numbers for the selected engine). Format, overwrite, metadata, and the output folder stay with the app. Click a finished row to open the comparison window (wipe, flicker, or pixel difference).
+A small window for the same convert pipeline, on macOS and Windows. It stays narrow: drop images, pick format, preset, engine, and scale, then convert. Scale offers the same factors as `--scale`, plus Custom for any factor greater than 0 and less than 1. Params edits the shared `config.json` (preset, engine, and the numbers for the selected engine). Format, scale, overwrite, metadata, and the output folder stay with the app. Click a finished row to open the comparison window (wipe, flicker, or pixel difference).
 
 ```bash
 cd desktop
@@ -145,7 +148,7 @@ Add the Quick Action once in Automator:
 
 5. Save. Automator stores it in `~/Library/Services`, and that save is what registers it with Finder.
 
-In Finder, select images and/or folders, then right-click, **Quick Actions**, and choose the name you saved. Pick WebP, AVIF, JPEG, or PNG. WebP is the default. The preset comes from config, or `balanced`. A notification shows the summary.
+In Finder, select images and/or folders, then right-click, **Quick Actions**, and choose the name you saved. Pick WebP, AVIF, JPEG, or PNG. WebP is the default. Then pick a scale: Original (the default), 25%, 33%, 50%, 66%, 75%, or 80%. The preset comes from config, or `balanced`. A notification shows the summary. `IMGCONV_SCALE` skips that list, the same way `IMGCONV_FORMAT` skips the format list. Unset, it leaves the pixels at their original size when the format was also provided up front.
 
 **Pass input** has to stay **as arguments**. **to stdin** leaves the script with no paths, so it reports that no files were selected. The **Run** button inside Automator has no Finder selection and fails the same way. macOS's built-in **Convert Image** action is separate and only offers JPEG, PNG, and HEIF.
 
@@ -162,7 +165,7 @@ Preset starting points for squoosh:
 - JPEG MozJPEG quality 70 / 80 / 88
 - PNG OxiPNG level 2, lossless at every preset
 
-`--engine imagemagick` runs `magick`, or `convert` when `magick` is not on `PATH`. It auto-orients. Metadata is stripped unless `--keep-metadata` is set.
+`--engine imagemagick` runs `magick`, or `convert` when `magick` is not on `PATH`. It auto-orients, then applies `--scale` as an exact pixel size. Metadata is stripped unless `--keep-metadata` is set.
 
 Preset starting points for ImageMagick:
 
@@ -171,7 +174,7 @@ Preset starting points for ImageMagick:
 - JPEG quality 70 / 80 / 88
 - PNG compression level 9
 
-`--engine external` runs the commands in `~/.config/imgconv/engines.json`. The shape of that file, the `{input}` placeholders, and the example tools are in [External commands](#external-commands). The Quick Action does not know which encoder is behind the CLI.
+`--engine external` runs the commands in `~/.config/imgconv/engines.json`. The shape of that file, the `{input}` placeholders, and the example tools are in [External commands](#external-commands). The Quick Action does not know which encoder is behind the CLI. `--scale` fails the file for this engine.
 
 Preset starting points for sharp:
 

@@ -6,6 +6,7 @@ export interface EncodeRequest {
   format: Format;
   preset: Preset;
   keepMetadata: boolean;
+  scale?: number;
 }
 
 export interface ImageEncoder {

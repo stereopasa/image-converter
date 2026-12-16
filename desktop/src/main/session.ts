@@ -8,6 +8,7 @@ interface SessionSettings {
   keepMetadata: boolean;
   outDir: string;
   enginesPath: string;
+  scale: number | null;
 }
 
 let store: Store<SessionSettings> | undefined;
@@ -21,6 +22,7 @@ function sessionStore(): Store<SessionSettings> {
       keepMetadata: false,
       outDir: "",
       enginesPath: "",
+      scale: null,
     },
   });
   return store;
@@ -35,6 +37,7 @@ export function readSession(): SessionSettings {
     keepMetadata: current.get("keepMetadata") === true,
     outDir: typeof current.get("outDir") === "string" ? current.get("outDir") : "",
     enginesPath: typeof current.get("enginesPath") === "string" ? current.get("enginesPath") : "",
+    scale: storedScale(current.get("scale")),
   };
 }
 
@@ -45,4 +48,10 @@ export function writeSession(next: SessionSettings): void {
   current.set("keepMetadata", next.keepMetadata);
   current.set("outDir", next.outDir);
   current.set("enginesPath", next.enginesPath);
+  current.set("scale", next.scale);
+}
+
+function storedScale(value: unknown): number | null {
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0 || value >= 1) return null;
+  return value;
 }
